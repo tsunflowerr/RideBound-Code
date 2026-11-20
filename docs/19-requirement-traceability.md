@@ -1,5 +1,21 @@
 # Ma trận truy vết yêu cầu
 
+## Hợp nhất khóa luận B/C — 09/11/2026
+
+Bổ sung ADR-088; [hồ sơ](benchmarking/thesis-bc-integration-2026-11-09.md).
+Chỉ biên tập tài liệu ngoài kho, không thay trạng thái triển khai hoặc thực nghiệm.
+
+| Yêu cầu | Chứng cứ | Kết quả và giới hạn |
+|---|---|---|
+| Giữ nền B, thêm cách giải thích C | Attachment yêu cầu; `inputs.json`; nguồn LaTeX và bản sao B | PDF 65 trang, Chương 1–5: 4/8/7/12/18 trang; không nhập các kết luận tuyệt đối của A |
+| Giải thích thuật toán trước kết quả | Hình 3.2; mục 4.2.4/Bảng 4.3; Bảng 4.5 | Luồng sinh/kiểm/chọn/xác nhận, ví dụ A còn 15 giây và B 40, phân biệt ba thành phần; không trừ hạn mức khi chỉ thử |
+| Giữ bằng chứng và mạch phản biện | `final-check.json`, Chương 5 có 5.1–5.9 | 9/9 thân bảng Chương 5 trùng B; giữ CI, phạt, phân rã, hồi cứu, chiều bất lợi; 56.330 khách chung thành mục riêng |
+| Không làm mất chiều sâu kỹ thuật | So khối công thức Chương 2 và 3–4, danh mục tham khảo | Trùng nguyên văn B; giới hạn tìm kiếm/tối ưu trên tập ứng viên giữ nguyên; ví dụ mới có nhãn minh họa |
+| Hai lượt rà độc lập có đối tượng rõ | Hai phiếu tại `chung-cu/combine-ABC-20261109/`, packet SHA trong hồ sơ | Rà packet 67 trang; xử lý năm điểm cụ thể, agent chính kiểm lại bản 65 trang. Không báo đã đọc lại toàn văn 18 nguồn |
+| PDF và nguồn bàn giao dùng được | PDF SHA `81022a31…b50970f1`; nguồn tại chỗ; ảnh 65 trang | Ba lượt build sạch, 20 font nhúng, không tham chiếu thiếu hoặc attachment mã; nguồn chính đồng bộ |
+| Không tự tạo kết quả hoặc căn cứ | Biên bản phạm vi và điểm cần tác giả | Không sửa mã/chạy mô phỏng hoặc .NET test/nhận baseline mới. Tiêu chí Shadow 72/71 trên 55 ngày vẫn cần tác giả cung cấp căn cứ |
+| Push bản đã sửa theo yêu cầu chủ | Report_INT3508, nhánh `thesis/audit-fixes-2026-10-25`, commit `752c508`; remote cùng SHA | Đã push 32 tệp; build từ 15 phụ thuộc trong index đạt, 65 trang và văn bản trùng bản bàn giao. Không push thay đổi ứng dụng/cấu hình cá nhân |
+
 ## Sửa lỗi đã xác nhận và đọc stdout có đệm — 2026-11-04
 
 ADR-090; nhánh `research/fixes-perf-2026-11-04` (đã push 04/11). Đo đạc: `research/continuation/2026-11-04/perf-stdout-reader/`.
@@ -1004,3 +1020,178 @@ PAUSED bằng automation_update; one-off06:20 giữ PAUSED; không archive chat.
 Receipt: C:/RideBoundContinuation/2026-10-16/cost-cap-monitor-closure.json.
 Không còn job chờ; không resume/rerun đợt này. Kết quả và raw được giữ nguyên.
 Các trạng thái ACTIVE/đang chạy trong mục lịch sử chỉ đúng tại thời điểm cũ.
+
+
+## Khóa luận VIA ngoài kho — bỏ Phụ lục và hai agent, 07/11/2026
+
+Tham chiếu hồ sơ biên tập ADR-078 ngày 29/10 ngoài kho; phân biệt với ADR-078 thăm dò ngày 15/10 của nhánh hiện tại. [Hồ sơ](benchmarking/thesis-via-rewrite-2026-10-29.md).
+
+| Yêu cầu | Chứng cứ | Kết quả |
+|---|---|---|
+| Đúng hai agent mới, đọc hai mẫu trước rồi đọc bài và tranh biện | Hai sample-first notes, hai review độc lập, hai cross-review trong gói via-no-appendix-20261107 | Hoàn thành; sau áp dụng có đọc kiểm và đóng các finding cụ thể |
+| Bỏ Phụ lục, khoảng 58–62 trang, tập trung nghiên cứu | main.tex/main-via.tex, PDF và ảnh render-delivery ngoài kho | 58 trang, năm chương và Kết luận; sáu mục chính Chương 5; không Phụ lục hoặc Thảo luận riêng |
+| Tăng chiều sâu thực nghiệm bằng số đã có | analysis.json, sources.json; bảng số xe/phạt/Shadow/H và tổng hợp đánh đổi | Giữ số bảng thân bài và công thức, dữ liệu lịch sử; rõ r0, tập ngày và phạm vi JavaScript/C# |
+| Kiểm nguồn, dàn trang và bảo toàn | verification.json, visual-qa.json, preservation.json, bản sao trước sửa | 492/492 điều kiện, rà đủ 58 trang; 261 tệp sao lưu, không xóa dữ liệu, không mô phỏng hoặc sửa sản phẩm |
+
+
+## Sáu chất vấn khóa luận VIA — 08/11/2026
+
+| Yêu cầu | Chứng cứ ngoài kho | Trạng thái |
+|---|---|---|
+| Làm rõ mức bảo vệ/đóng góp, giữ tên đăng ký | Chương 1/2/4 và Kết luận; XU-LY-SAU-CHAT-VAN-2026-11-08.md | Đã sửa; ràng buộc tổng đổi giờ do điều phối, không bảo đảm giờ đến/thời gian thực |
+| Kiểm ngưỡng ETA 30/60/120 | Hai source-manifest archive C#, cell-validation.json, metrics-summary.json | Đã tính đủ 360 lượt từ raw cũ; 60 giây khớp360/360, ba CI dưới0; không coi ngày đã xem là holdout mới |
+| So phạt và cộng dồn cùng điều kiện | penalty-four-arms.json, TSV nguồn và r4_posthoc | Cùng60ngày/r0;180 thống kê khớp; nêu đánh đổi, không kết luận ưu việt |
+| Sửa TV5 đúng tập khách C# | tv5-difference-explained.json, tv5-corrected-by-window.json | Bổ sung tử số của8 khách C#-only; hiệu −37,71/−49,52; dữ liệu lịch sử không sửa |
+| Hội đồng nhận PDF vẫn kiểm được thống kê | ZIP39tệp nhúng, SHA, mã tổng hợp chuẩn Python | CRC/hash và hai lệnh tái tính đạt; không nhận là đã nhúng mọi raw/archive |
+| Khả năng áp dụng khi chỉ biết quá khứ, tách thành phần C# và độ trễ thực tế | Ma trận độ bao phủ, runtime-evidence.json, các giới hạn ngay cạnh kết quả | Vẫn thiếu ba phép kiểm thực nghiệm; chỉ sửa mức kết luận, chưa có lượt chạy mới để đóng |
+| Bản 58–62 trang, không Phụ lục, review sau sửa | PDF61trang,30bảng/8hình/24nguồn; hai post-apply/closure; verification và ảnh | 824/824 kiểm đạt, rà61trang; giữ phần tác giả và tên đăng ký |
+
+## Tái cấu trúc Chương 5 VIA ngoài kho — 08/11/2026
+
+Tiếp hồ sơ biên tập ADR-078 ngoài kho; các số trang của lượt trước ở trên là
+lịch sử. Không đổi triển khai hoặc baseline. [Hồ sơ liên kết](benchmarking/thesis-via-rewrite-2026-10-29.md).
+
+| Yêu cầu | Chứng cứ ngoài kho | Trạng thái |
+|---|---|---|
+| Viết lại toàn bộ Chương 5, đủ 5.1–5.8 | `noi-dung/via/04-thuc-nghiem.tex`; `BIEN-TAP-CHUONG-5-2026-11-08.md` | Hoàn thành; mạch cộng dồn → giới hạn độ chính xác → đối chứng dự báo → kết hợp → phân rã/đánh đổi |
+| Bảng ánh xạ và kiểm kê bảng/hình trước sửa | Bảng kế hoạch trong hồ sơ biên tập; nguồn/PDF trước sửa ở scratchpad | Giữ 15 bảng/bốn hình, mọi ô số gốc và nhãn; mở rộng phần dưới Bảng 5.7 bằng số tái tính |
+| Kiểm mức hứa của đối chứng và sai số có dấu | 720 hàng `adapter60-v1` chép nguyên trạng; `recompute_forecast.py`, `forecast-recomputed.json` | Hai hệ số 1,031655/0,983046; H lệch +0,7/−0,3 giây theo ngày; nêu khác biệt với −0,2 giây gộp theo khách; chưa có MAE ba cách |
+| Không suy chính xác chiều từ tỷ lệ muộn | Hai projection cũ; `recompute_eta.py`, `eta-by-window.json` | Tính đúng 125.955 bản ghi hoàn tất; MAE giờ đầu chiều tăng 3,00→3,18, MAE chuỗi giảm nhẹ 0,688→0,671; không CI mới |
+| Tách mức đối chiếu công cụ và thứ tự phân rã | Hai FINAL-REPORT; d1-split, phần 5.2/5.6 mới | 353/360 trường chính, 301/360 chuỗi, 299/360 ETA được ghi riêng; phân rã có điều kiện, không nhân quả đầy đủ |
+| Bảo toàn và biên dịch | `chung-cu/chapter5-20261108/verification.json`, `visual-qa.json`, manifest trước sửa | 684/684 kiểm đạt; PDF56trang,23bảng/7hình/16nguồn, SHA e6e988…bf6a60; các chương khác nguyên byte |
+| Không nhận đã đóng các khoảng thiếu nghiên cứu | Danh sách còn mở và tự phản biện trong hồ sơ | Giữ mở MAE đủ ba cách, X01/X10 đủ30ngày, causal-only vận hành, latency và tập khách chung; không mô phỏng mới |
+
+## Bốn agent phản biện bản Chương 5 mới — 08/11/2026
+
+| Yêu cầu | Chứng cứ ngoài kho | Kết quả |
+|---|---|---|
+| Đúng bốn agent đọc toàn bộ bản vừa sửa | Snapshot PDF61trang, Ch5 trang32–57/586dòng; A/B/C/D-independent trong `chung-cu/review4-ch5-20261108/` | Đủ4phiếu; đã nhận biết MAE, CI và khách chung mới, không dùng nhận xét thiếu của bản trước |
+| Phản biện nhau và đề xuất tối ưu cách viết | A/B/C/D-cross và B-reply-D; `PHAN-BIEN-4-AGENT-CHUONG-5-2026-11-08.md` | Có đồng thuận, bất đồng/thu hẹp, mẫu đoạn viết và kế hoạch theo5.1–5.8; không bắt buộc thêm bảng/chạy lại |
+| Chỉ nhận xét, bảo toàn bản người dùng | input-manifest và preservation.json trong hồ sơ review | Nguồn/PDF giữ nguyên; không thay thực nghiệm hoặc trạng thái implementation |
+
+Các khoảng thiếu ghi ở phiên trước là lịch sử của bản trước. Lượt này chỉ review
+cách trình bày chứng cứ đã được người dùng bổ sung, không tự kiểm lại raw hoặc
+nâng mức xác nhận nghiên cứu.
+
+## Rút gọn5.4 và neo hình — 08/11/2026
+
+| Yêu cầu | Chứng cứ ngoài kho | Kết quả |
+|---|---|---|
+| Hình ngay sau lời giới thiệu, không chen đoạn khác | `chung-cu/short54-figures-20261108/figure-anchors.json`, ảnhPDF | 7/7hình cùng khối và trang với lời dẫn; nội dung hình/caption/nhãn giữ nguyên |
+| Rút5.4 nhưng giữ luận điểm có đủ căn cứ | `RUT-GON-5-4-VA-VI-TRI-HINH-2026-11-08.md`, bản5.4 đầy đủ trước sửa | Khoảng6→3trang; 2bảng rút chỉ số trùng, giữ MAE/CI/mất–thêm phục vụ, kết quả chiều và giới hạn cân bằngH |
+| Biên dịch và bảo toàn | verification.json, bản sao trước sửa, render58trang | 108/108đạt; PDF58trang,25bảng/7hình/16nguồn; không đổi dữ liệu/thực nghiệm |
+
+
+## Bảng5.2 bỏ ví dụ — 08/11/2026
+
+Yêu cầu bỏ ví dụ đã hoàn thành: bảng chỉ còn cơ chế và quy tắc; dòng minh họa bỏ. Kiểm nguồn xác nhận chỉ khối Bảng5.2 thay đổi; pdfLaTeX sạch, ảnh bảng đã kiểm. PDF58trang SHA 97efcecca0b802b315971424da4ba82bf5845617c1f9ef9198d67d08b84161d7. Không đổi kết quả thực nghiệm.
+
+
+## Thay mục1.1 — 08/11/2026
+
+Đủ9đoạn theo attachment60822904,6citekeys hiện có; nội dung từ1.2vàHình1.1 giữ nguyên. PDF59trang, build sạch, kiểm ảnh12–15; backup/verification tại scratchpad/replace-introduction-20261108. Chỉ thay văn bản theo người dùng, không nâng trạng thái chứng minh nghiên cứu.
+
+
+## Biên tập toàn khóa luận và kiểm nguồn/cấu trúc — 08/11/2026
+
+Bổ sung ADR-088; không đổi mã, dữ liệu hoặc trạng thái thực nghiệm.
+Hồ sơ: [biên tập 08/11](benchmarking/thesis-rebalance-and-reference-audit-2026-11-08.md).
+
+| Yêu cầu | Chứng cứ ngoài kho | Kết quả và giới hạn |
+|---|---|---|
+| Văn phong học thuật tự nhiên cho người chưa biết RideBound | Nguồn `noi-dung/via/`, phiếu `structure-style-review.md`, biên bản xử lý | Đã sửa cấu trúc câu/đoạn, thuật ngữ, tóm tắt; không chép lớp mã, đường dẫn MD hoặc kế hoạch nội bộ vào bản nộp |
+| Cân đối chương 2–5 | Mục lục PDF cuối | Ch2 6→8 trang, Ch3 3→6, Ch4 8→11, Ch5 22→18; tổng 63 trang vật lý |
+| Nguồn gốc đối chứng rõ trước chương kết quả | Mục 2.3–2.4, 4.2–4.4 | Hạn cố định/điều chỉnh kế thừa nguyên lý, không nhận tái lập đầy đủ; Shadow kế thừa Elmi, phạt/hiệu chỉnh đều là đối chứng của nghiên cứu |
+| Rút bảng nhưng giữ sức phản biện | 25→16 bảng; sáu bảng chính và hàng giữ từ hai bảng rút gọn trong `final-check.json` | Dữ liệu giữ lại trùng bản đầu; giữ CI, khách chung, phạt, phân rã, dự báo so hiệu chỉnh đều và kết quả chiều bất lợi |
+| Agent chỉ kiểm nguồn tham khảo | `references-review.md` của bản đóng băng | 17 URL gốc mở thử + nguồn18 kiểm bổ sung; bốn bài phương pháp gần nhất có kiểm toàn văn; không nhận đọc toàn văn cả18 |
+| Agent đối chiếu kiến trúc/văn phong với mẫu Ngô Hải Anh | `structure-style-review.md` | Ma trận 3RQ→phương pháp→kết quả→phản biện; sửa sáu vấn đề cụ thể và các câu gượng, không chỉ nhận xét chung |
+| Bản PDF cuối sạch và có nguồn sửa được | `main.tex` = `main-via.tex`; `final-check.json`; ảnh 63 trang | Ba lượt pdfLaTeX sạch, 20 font nhúng, không đích liên kết hỏng/nhãn/cite thiếu; PDF không nhúng ZIP mã, artifact cũ giữ riêng |
+| Không tạo kết quả hoặc baseline mới | Diff chỉ LaTeX/tài liệu; báo cáo phạm vi | Không sửa mã ứng dụng, không chạy mô phỏng/.NET test, không thay H6/WP14R/WP15 hoặc quyền thực thi |
+
+PDF bàn giao SHA-256 `0d830defc551c8e13f74c39d233ca9da60ca48be624a453e0fda2ae72a64b0bf`.
+Điểm cần tác giả xác nhận: tiêu chí chọn phân vị Shadow72/71 trên55 ngày; không bịa thủ tục tối ưu.
+
+
+## Bản thử rút gọn khóa luận và hai agent — 10/11/2026
+
+Bổ sung ADR-088; [hồ sơ](benchmarking/thesis-revision2-trial-2026-11-10.md).
+
+| Yêu cầu | Chứng cứ ngoài kho | Kết quả và giới hạn |
+|---|---|---|
+| Bản6x trang, dễ đọc, giữ cốt lõi/đóng góp | PDF thử exact v3; nguồn và README trong output/revision2-trial-20261110 |66 trang; Ch3/4/5 là6/10/19 trang; giữ8 hình, ví dụ, công thức, CI và chiều bất lợi; không đổi font/lề/giãn dòng |
+| Đúng hai agent đọc nhận xét trước và sau | reviews/structure-before, preservation-before; after-v1, final-v2, final-v3 |15+10 nhận xét trước; sửa lỗi float/câu dẫn/trang lẻ; exact v3 chốt không còn finding bắt buộc trong phạm vi rà |
+| Bảo toàn bảng số và nguồn | verification-final.json; Phụ lục A bản thử |9/9 thân bảng số Ch5 trùng; nhóm x/c/z và công thức giữ; chế độ đồng bộ/gốc/HT rõ, số thiếu tệp vẫn chưa đối chiếu |
+| Bản thử review được, giữ bản chính và thay đổi cũ | before-manifest.json; PDF gốc SHA0de58a04…20fd65; PDF thử SHAd480080b…e8d6032 |main.pdf và LaTeX gốc không đổi; có nguồn biên dịch/ZIP và phiếu review; chưa thay bản chính hoặc push |
+| Không mở thêm thực nghiệm | Diff tài liệu và hồ sơ phạm vi |Không sửa code/test/mô phỏng, baseline/WP/H6/WP14R/WP15 hoặc quyền thực thi; chưa đóng giới hạn nghiên cứu bằng biên tập |
+
+
+## Public code migration — MIG-20261111
+
+| ID | Yêu cầu | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 | Một commit khoảng 2k dòng từ nhánh dev mới; tiếp tục chỉ src/ | `bedecf1d444f0049bd149d117da365a1544486aa`, parent `3ee7ce0614b7f6aa51f474825c59e6891ce8e1a6`, tree `53fd971293d67d750f07f6293079407be63e6e5d`; audit ngoài public Git `logs/publication-audit-20261111-dev-domain.json` | DONE cho yêu cầu này: 1.926 dòng/15 tệp Domain, nguồn `5d9f507d3968dd4d17cf912b3eab53ad6255a61f`; mapping src/core/→src/, 12 tệp exact và 3 tệp tương thích API cũ. Preview/target 372/372, checkout test dev riêng 521/521, guard 40/40; không sửa assertion. Remote bằng target sạch; 36/36 batch đã xuất bản. Heartbeat PAUSED; chưa hoàn tất migration, chưa chuyển mọi caller boarding sang strict, chưa đo hiệu năng/kết quả khoa học hoặc đổi baseline nghiên cứu. Xem quyết định MIG-20261111 trong docs/18. |
+
+
+## Public code migration — MIG-20261115
+
+| ID | Yêu cầu tiếp nối | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 (tiếp) | Một nhóm chức năng hơn 1.000 dòng, chỉ src/, từ dev đã pin | `628da26483310cfc92b72b9f67344cf1935e26c6`; tree `dfb6fc67f1b431f199caac8d7fe0884ff24b9213`; audit `logs/publication-audit-20261115-dev-incident-state.json` ngoài public Git | DONE cho một publication: 1.052 dòng/bốn tệp; incident ledger + internal events + online pending/ACK state. Ba blob exact dev, một constructor tương thích OnlineState. Preview/target 372/372, local dev verification 548/548 không skip, guards 40/40; public tests và Runner subtree không đổi. 37/37 đã publish, heartbeat PAUSED; independent validator, Runner incident mapping/hash/certification còn chờ authorization mới. Không thay baseline/claim nghiên cứu. |
+
+
+## Public code migration — MIG-20261116
+
+| ID | Yêu cầu tiếp nối | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 (tiếp) | Một bước Application validator từ dev pin, chỉ `src/` | Commit `fa64d9fba70ce9cf11b19b0a45467211277aa89d`; tree `9b2364cbf73142cff6ab46529ab03b3c7c127374`; audit migration ngoài public Git | DONE cho một publication: 1.307 dòng/năm tệp. Validator quyết định commitment độc lập qua physical/projection/lock/budget/ledger; public tests 372/372, preview mở rộng 454/454. Không publish test ngoài `src/`; Runner wire/hash/certificate production vẫn chờ. Heartbeat PAUSED; không đổi claim/baseline nghiên cứu. |
+
+
+## Public code migration — MIG-20261117
+
+| ID | Yêu cầu tiếp nối | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 (tiếp) | Một commit protocol hash từ dev pin, chỉ `src/` | `faa82760a08a131d03d624dda64ea4f6d7885dee`; tree `3e8d582ac040f935fb7ca804ff946671bea1a30d`; audit ngoài public Git | DONE cho một publication: 119 dòng/một tệp `src/`. Thêm domain riêng cho hash `light-v1`, giữ hash v1; full suite 372/372, preview vector lịch sử 373/373. Không publish test ngoài `src/`; Runner integration/canonical online-state hashing còn chờ. Heartbeat PAUSED; không đổi claim hoặc baseline nghiên cứu. |
+
+
+## Public code migration — MIG-20261118
+
+| ID | Yêu cầu | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 (tiếp) | Một commit tiếp theo khoảng vài trăm dòng, chỉ `src/` | `52120265168c3b17e7a9efa042def81858183602`; parent `faa82760a08a131d03d624dda64ea4f6d7885dee`; tree `159fc145cb56b44eb4c2546141d3d9c79646c293`; audit ngoài public Git | DONE: 137 dòng thay đổi trong một tệp, reader NDJSON đọc theo khối có giới hạn, giữ các quy tắc frame hiện có. Target 372/372; hai test ranh giới chỉ ở local preview (374/374), không publish. Không có benchmark/performance claim. CLI line-limit integration còn chờ; heartbeat PAUSED. |
+
+
+## Public code migration — MIG-20261118 (streamed response writer)
+
+| ID | Yêu cầu | Chứng cứ | Trạng thái và giới hạn |
+|---|---|---|---|
+| R-020 (tiếp) | Một commit tiếp theo, chỉ `src/` | `14ff1f84fedae3b1cd39740e1768c0a3e0728cea`; parent `52120265168c3b17e7a9efa042def81858183602`; tree `0ed6082a9dadaf2fa8f7d159751b0459cb330be2` | DONE: 64 dòng trong hai Runner protocol file. Target 372/372; hai local-only response tests đạt 374/374. Chưa tích hợp caller session/checkpoint; không có performance claim. Heartbeat PAUSED. |
+
+
+## Migration traceability — MIG-20261119
+
+| Requirement / contract | Implementation | Regression coverage | Evidence / status |
+|---|---|---|---|
+| Commitment decision validation follows the current initial-promise and revision paths | `src/RideBound.Application/Commitments/CommitmentDecisionValidator.cs`; Domain ledger, policy, vector and lock evaluator | `tests/RideBound.Application.Tests/Commitments/CommitmentDecisionValidatorTests.cs`; shared validator fixture; updated Domain budget/policy fixtures | Exact preview and target suite 380/380 PASS; tree `d268c74e9dc2927a4d0210a7b90bb8fc834a8cde`; published as `26262693d45c761f727c9b498d01772664aee401` |
+| Domain policy fixtures and append contract match the revised validator | `src/RideBound.Domain/Commitments/CommitmentLedger.cs`, `CommitmentLockEvaluator.cs`, `CommitmentPolicy.cs`, `CommitmentVector.cs` | `CommitmentBudgetEvaluatorTests.cs`, `CommitmentPolicyTests.cs`, `CommitmentTestData.cs` | 1,875 changed lines in 10 files; source pin `daf13372b4a45edaa633ebea0207210752a8fee0`; exact remote equality audited |
+
+This trace records one migrated slice only. The source worktree, its unrelated edits, research material and results were preserved; full migration and scientific/performance claims remain incomplete.
+
+
+## MIG-20261120 — Forward-slack profile migration
+
+| Requirement | Public implementation | Verification / boundary |
+|---|---|---|
+| Profile delay slack without weakening physical validation | `src/RideBound.Algorithms/Candidates/ForwardSlackProfile.cs`; `CandidateGenerationFailureCodes.SlackProfileFailed` | Five standalone profile/cache tests; full suite 385/385 at tree `20c8e4b444ba0bbfa7545c940a9197e2f0854d92`; `PhysicalPlanValidator` remains the authority for feasibility. |
+| Cache reuse is bound to the complete projected schedule | `ForwardSlackProfileCache` | Tests vary schedule time/route and compare cached vs uncached profiles. Three generator-integration tests are preserved locally for the later generator-cache batch. |
+
+This records code migration only. No measured performance or research-effect claim is added.
+
+
+## MIG-20261120 — Candidate portfolio retention
+
+| Requirement | Public implementation | Verification / boundary |
+|---|---|---|
+| Bound per-vehicle candidate pools without losing the no-op and useful service-set alternatives | `CandidatePortfolioRetainer` plus optional certified forward-slack data on `InsertionCandidate` | Seven new focused tests; full suite 392/392 at tree `0a207b80e1037ef04e8b1b6f2b5c19e4709e49d5`. |
+| Keep ranking and portfolio validation deterministic | Rank by accepted request count, cost, forward slack and candidate ID; validate vehicle, no-op, route/schedule alignment and incumbent prefix | Standalone portfolio behavior is tested; generator/Runner integration remains a later step. |
+
+No performance or research-effect claim is recorded.

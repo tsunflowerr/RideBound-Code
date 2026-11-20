@@ -106,6 +106,8 @@ Bộ tài liệu này trả lời năm câu hỏi:
 | [21-paper-to-design-evidence.md](21-paper-to-design-evidence.md) | Paper nào ảnh hưởng quyết định nào |
 | [22-glossary.md](22-glossary.md) | Giải thích thuật ngữ bằng tiếng Việt |
 | [thesis-final-audit-2026-10-05.md](benchmarking/thesis-final-audit-2026-10-05.md) | ADR-074: kiểm khóa luận bên ngoài, ranh giới claim và chứng cứ; không nâng work package |
+| [thesis-rebalance-and-reference-audit-2026-11-08.md](benchmarking/thesis-rebalance-and-reference-audit-2026-11-08.md) | Bổ sung ADR-088: biên tập khóa luận 63 trang, hai agent kiểm nguồn/cấu trúc và giới hạn kiểm; không đổi implementation |
+| [thesis-bc-integration-2026-11-09.md](benchmarking/thesis-bc-integration-2026-11-09.md) | Bổ sung ADR-088: hợp nhất B/C thành khóa luận 65 trang, giữ công thức/số liệu, hai phiếu rà và phạm vi kiểm; không đổi implementation |
 | [ridebound-business-need-audit-2026-10-05.md](research/ridebound-business-need-audit-2026-10-05.md) | ADR-075: nhu cầu doanh nghiệp, paper/tech blog, kết quả bất lợi và phép thử giá trị tăng thêm |
 | [ridepooling-service-constraints-survey-2026-10-06.md](research/ridepooling-service-constraints-survey-2026-10-06.md) | ADR-076: 9 bài toàn văn/210 trang; định nghĩa wait/ride/delay, tiền lệ MOIA, trade-off và audit forecast mới |
 | [23-delivery-backlog-and-ticket-policy.md](tasks/23-delivery-backlog-and-ticket-policy.md) | Quy tắc topic/ticket, DoR/DoD và cách chọn việc tiếp theo |
@@ -335,3 +337,10 @@ không chép lại thuật toán RideBound bằng Python hoặc C++.
   nhưng subset stress lộ giới hạn `nodeOnly` concurrent mid-edge; không có Layer 3
   claim. Công việc hiện hành là review WP1–WP10, research-driven optimization và
   benchmark/report cuối theo yêu cầu người dùng.
+
+
+## Hồ sơ khóa luận VIA ngoài kho — 07/11/2026
+
+[Bản biên tập bỏ Phụ lục và phản biện hai agent](benchmarking/thesis-via-rewrite-2026-10-29.md): PDF 58 trang và chứng cứ kiểm; phân biệt hồ sơ ngoài kho với các ADR thăm dò trong nhánh hiện tại.
+
+Bổ sung 08/11/2026: xử lý sáu chất vấn, bản 61 trang, phân tích ngưỡng từ 360 lượt C# và đối chứng cùng r0; hồ sơ kiểm nhúng trong PDF. Xem cập nhật cuối hồ sơ khóa luận liên kết trên.

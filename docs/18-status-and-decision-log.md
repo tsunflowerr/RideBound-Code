@@ -1,6 +1,12 @@
 # Trạng thái và decision log
 
 > Tệp sống — cập nhật ở cuối mọi task RideBound
+> Khóa luận VIA ngoài kho — bản thử 10/11/2026: đầu vào main.pdf 77 trang được giữ nguyên; bản thử riêng 66 trang (19 bảng/8 hình/1 thuật toán/19 nguồn), SHA d480080b…e8d6032. Đúng hai agent review trước/sau và chốt exact v3; giữ bảng số/công thức/chiều bất lợi. Chưa thay bản chính hoặc push. Xem [hồ sơ](benchmarking/thesis-revision2-trial-2026-11-10.md).
+> Khóa luận VIA ngoài kho (09/11/2026): hợp nhất nền B/cách giải thích C, PDF hiện tại 65 trang, 18 bảng/8 hình/18 nguồn. Giữ toàn bộ thân bảng kết quả Chương 5 và khối công thức; thêm ví dụ và luồng xử lý, khách chung thành mục 5.6. Hai phiếu rà đã xử lý; không sửa mã/chạy thực nghiệm/nâng baseline hoặc WP. Xem [hồ sơ](benchmarking/thesis-bc-integration-2026-11-09.md); các mục bản nộp bên dưới là lịch sử.
+> Khóa luận VIA ngoài kho (08/11/2026, rút 5.4/neo hình): bản58trang thay bản61trang người dùng vừa sửa; 5.4 từ khoảng6trang còn3, giữ bằng chứng cốt lõi và bất lợi chiều. Cả7hình cùng khối với lời dẫn. 108/108 kiểm đạt; không thay thực nghiệm.
+> Khóa luận VIA ngoài kho (08/11/2026, tái cấu trúc Chương 5): bản 56 trang, đủ 5.1–5.8; giữ 15 bảng/bốn hình và ô số gốc. Tính lại từ đầu ra cũ: buổi chiều MAE giờ báo đầu tăng 3,00→3,18 phút dù MAE chuỗi giảm nhẹ. Không có mô phỏng mới; xem ghi nhận biên tập dưới đây và hồ sơ ADR-078 ngoài kho.
+> Khóa luận VIA ngoài kho (08/11/2026): bản xử lý sáu chất vấn 61 trang; dữ liệu ngưỡng C# và đối chứng phạt đã tính lại, gói chứng cứ nhúng trong PDF. Chưa có phép chạy mới cho ba khoảng thiếu thực nghiệm.
+> Khóa luận VIA ngoài kho (07/11/2026): bản bỏ Phụ lục 58 trang đã hoàn thành; đúng hai agent đọc mẫu trước và kiểm sau sửa. Xem ghi nhận biên tập cuối phần quyết định và hồ sơ liên kết.
 > Rà soát lại sau báo cáo 26/10: đã tạo hồ sơ cục bộ `C:/RideBoundContinuation/2026-10-26/audit-doc-lap-sau-doi-du-lieu-v1/RIDEBOUND-RA-SOAT-LAI-SAU-DOI-DU-LIEU-26-10.md`. Đánh giá lại 39 nhóm vấn đề cũ, đối chiếu số liệu và ghi 32 phát hiện/giới hạn hiện tại. Đây là audit tài liệu/mã/số liệu; không chạy thêm benchmark, không sửa triển khai hoặc luận văn, không commit/push. Nội dung chi tiết giữ cục bộ; xem phần bổ sung ADR-087.
 > Tiếp phiên ngoài cây chính:2026-10-16 — ADR079: C60/C120 COMPLETE: 2/2 smoke, 68/68 main; final verification và analysis exit0 lúc17:24:02+07; 4.355/4.355 đối chiếu số học đạt;0active/0pending/0STOP. C60 so C30: +32phục vụ/+113ghép/+19muộn60/+13trong60; C120 so C60: +34phục vụ/+192ghép/+121muộn60/−87trong60. Thăm dò34ô/nămngày đã thấy, không optimum/satisfaction/profit. PDF77trang giữ nguyên; audit/WP12 còn mở. Hourly PAUSED sau khi báo vàpush kết quả;one-off PAUSED.
 > Cầu nối bộ mô phỏng công ty (2026-10-23; nhánh `research/via-ref` → `research/via-core` → `research/g2-core`, chưa push): ADR-080 (PS/DL-HZ, bản nháp từ máy công ty) và ADR-081 (A0.1, Elmi, G2). Bộ mô phỏng khớp RideBound thật từng khách trên 11 ô Manhattan: chỉ chèn 55/55 ô-nhánh, Elmi 22/22, G2 33/33 (sau bản sửa adapter đã được chủ duyệt). Đây là độ trung thực cài đặt, không phải lợi ích của luật. Cây chính không đổi.
@@ -5865,6 +5871,46 @@ phỏng mới.
 **Consequences:** cả hai bản tóm tắt nay dài hơn một trang. Việc này đã có từ `91ad6f4`; nếu khoa yêu cầu một trang thì phải
 rút gọn.
 
+**Bổ sung biên tập 08/11/2026 (không đổi implementation):** theo yêu cầu chủ,
+biên tập toàn khóa luận VIA ngoài kho tại `C:/Code/Report_INT3508-audit/ridebound`.
+Nguồn/PDF cuối có 63 trang, 16 bảng, 7 hình, 18 nguồn; SHA-256
+`0d830defc551c8e13f74c39d233ca9da60ca48be624a453e0fda2ae72a64b0bf`.
+Mở rộng chương 2–4, rút chương 5, giải thích nguồn gốc đối chứng trước thực nghiệm;
+giữ các kết quả bất lợi, khách chung, đối chứng phạt và phạm vi hồi cứu. Hai agent
+kiểm độc lập nguồn và cấu trúc/văn phong; sửa metadata/nguyên lý kế thừa theo phiếu.
+Chi tiết và giới hạn kiểm ở
+[hồ sơ biên tập 08/11](benchmarking/thesis-rebalance-and-reference-audit-2026-11-08.md).
+Không chạy mô phỏng hoặc sửa mã; không nâng WP, baseline, quyền thực thi hoặc claim nghiên cứu.
+Điểm tác giả cần xác nhận riêng: tiêu chí chọn phân vị Shadow 72/71 trên 55 ngày.
+
+**Bổ sung hợp nhất 09/11/2026 (không đổi implementation):** theo attachment mới,
+giữ nền B 63 trang và tiếp thu cách giải thích C; A chỉ dùng đối chiếu, không lấy
+các kết luận quá mức. PDF cuối 65 trang, 18 bảng, 8 hình, 18 nguồn; SHA-256
+`81022a3112aacdc7dd751eedafd166867d3f932fb0a0a5d41f50d957b50970f1`.
+Giữ các khối công thức và 9/9 thân bảng Chương 5; thêm luồng xử lý, ví dụ A/B/C,
+bảng vai trò và mục khách chung riêng. Hai agent rà packet 67 trang, các phát hiện
+được sửa; bản 65 trang kiểm lại sau rút lặp/dàn trang. Chi tiết và giới hạn:
+[hồ sơ hợp nhất 09/11](benchmarking/thesis-bc-integration-2026-11-09.md).
+Không đổi mã, dữ liệu, baseline/WP/quyền thực thi; điểm căn cứ Shadow 72/71 vẫn mở.
+
+**Bàn giao Git 09/11/2026:** theo yêu cầu chủ, đã push bản khóa luận sang
+`tsunflowerr/Report_INT3508`, nhánh `thesis/audit-fixes-2026-10-25`, commit
+`752c5083524414869b9c0a479a5ee7dd909484fc`; remote SHA đã xác nhận. Bộ 15 tệp phụ thuộc
+lấy từ index biên dịch sạch thành 65 trang, văn bản từng trang trùng bản bàn giao.
+Giữ riêng cấu hình cá nhân/phụ lục không nạp; không push mã ứng dụng RideBound-Code.
+
+#### Bổ sung ADR-088 — 10/11/2026: bản thử rút gọn và hai agent
+
+Theo yêu cầu chủ, tạo bản thử riêng66 trang từ PDF77 trang hiện tại, giữ nguồn/PDF gốc.
+Kết quả HT và khách chung được đưa lên sớm; gộp hiện thực lặp, mã giả và ví dụ vẫn giữ.
+Hai agent có phiếu trước/sau gắn SHA từng ứng viên; exact v3 SHA
+`d480080ba713538cd2e05ddee9c3c7ba5e9ac8b3cfa55e29da319b499e8d6032`
+không còn finding bắt buộc sửa trong phạm vi rà.9/9 bảng số Chương5 và các khối công thức
+được đối chiếu; chưa tái chạy thực nghiệm hoặc thay trạng thái nguồn chưa đối chiếu.
+Chi tiết: [hồ sơ bản thử](benchmarking/thesis-revision2-trial-2026-11-10.md).
+Không sửa mã/baseline/WP/quyền thực thi hoặc commit/push. Chủ sẽ đọc và chọn bản thử
+trước khi thay bản chính; main.pdf gốc vẫn77 trang.
+
 ### ADR-089 — 2026-11-02 — Proposed (bộ chạy nhanh: tăng tốc chính xác và chế độ kiểm toán nhẹ; nhánh `research/fast-runner-2026-11-02`)
 
 **Context:**
@@ -6487,6 +6533,83 @@ slide và demo đúng phiên bản. Chi tiết13điểm, câu hỏi bảo vệ v
 WP14/WP14R hoặc novelty boundary. C30 GiB riêng Stage1b theo quyết định mới
 15/10 thay C45; E40 GiB, AC-only và reserve410 MiB/job giữ nguyên. Tác tử sửa/review/judge mới đều là Codex; không gán review mới cho
 Claude/Antigravity. Không có quyền commit/push mới trong lượt này.
+
+### Ghi nhận 07/11/2026 — khóa luận VIA ngoài kho (hồ sơ biên tập ADR-078)
+
+Theo yêu cầu mới, đã bỏ Phụ lục và dùng đúng hai agent mới, đọc hai bài mẫu trước RideBound rồi góp ý độc lập, phản biện chéo và kiểm sau sửa. PDF bàn giao 58 trang, năm chương và Kết luận, 29 bảng, 6 hình, 23 nguồn; SHA-256 `60a2d8b0c9f1c182ccd9b073a24f7c98971568575801ed6cfeb360eab4604331`. Nội dung tăng tập trung vào phương pháp đánh giá, sáng–chiều, độ nhạy và đánh đổi; không có mục Thảo luận riêng. Tính lại dữ liệu lưu sẵn; 492/492 kiểm tra đạt, render/rà đủ 58 trang. Giữ số bảng thân bài/công thức cũ, dữ liệu và phần tác giả, sao lưu 261 tệp. [Hồ sơ](benchmarking/thesis-via-rewrite-2026-10-29.md).
+
+Mã ADR-078 trong hồ sơ khóa luận 29/10 là tên truy vết của cây biên tập ngoài kho. ADR-078 ngày 15/10 đang có trong nhánh `dev-main-folder` ghi một phiên thăm dò khác; nội dung và quyền của phiên đó được giữ nguyên. Đây là ghi nhận liên kết, không ghép hay khôi phục quyết định của nhánh khác. Không sửa mã, mô phỏng/suite, commit/push, đổi baseline/WP hoặc automation. Việc biên tập theo yêu cầu lần này hoàn tất; phạm vi xác nhận C# và các giới hạn nghiên cứu giữ đúng kết quả đã có.
+
+### Ghi nhận 08/11/2026 — xử lý sáu chất vấn khóa luận VIA (hồ sơ biên tập ADR-078)
+
+Theo attachment mới và quyết định giữ tên đăng ký, đã sửa phạm vi bảo vệ/đóng góp/khả năng dùng thực tế. Bản 61 trang, 30 bảng, 8 hình, 24 nguồn; SHA `b2afbad1c48674c87c42e6cf20abf2661b96358135b599010a0f6ab2e41bebe0`. Tính lại nhật ký của 360 lượt C# cũ: ngưỡng 30/60/120 đều giảm; ngưỡng 60 khớp 360/360. Đối chứng phạt/cộng dồn dùng đúng 60 ngày/r0; 180 thống kê khớp. Sửa tử số TV5 thiếu tám khách C#-only: hiệu cả ngày −37,71 và sáng −49,52, raw/report cũ bất biến. PDF nhúng 39 tệp kiểm số, đã chạy tái tính từ ZIP; 824/824 kiểm đạt và rà 61 trang. Hai agent kiểm sau áp dụng, không thêm người thứ ba. [Hồ sơ](benchmarking/thesis-via-rewrite-2026-10-29.md).
+
+Đã hoàn tất biên tập/phân tích lại, chưa có thực nghiệm mới để đóng: (1) X01/X10 đủ 30 ngày C#; (2) cùng lúc khởi tạo xe và dự báo chỉ dùng thông tin có trước; (3) độ trễ wallclock mỗi quyết định và ngưỡng SLA. Nhật ký hiện có không đủ để tạo P95/P99 latency. Không sửa bộ điều phối, chạy mô phỏng/suite sản phẩm, commit/push, đổi baseline/WP hoặc lịch. Mã ADR-078 ở hồ sơ khóa luận ngoài kho vẫn được phân biệt với ADR-078 thăm dò 15/10 của nhánh này.
+
+### Ghi nhận 08/11/2026 — tái cấu trúc và viết lại Chương 5 VIA
+
+Theo yêu cầu biên tập mới, đã sửa trực tiếp duy nhất chương thực nghiệm ở
+`C:/Code/Report_INT3508-audit/ridebound/noi-dung/via/04-thuc-nghiem.tex`.
+Giữ cấu trúc 5.1–5.8, 15 bảng/bốn hình của chương và mọi ô số gốc; làm rõ
+INS/G2, cấp hạn mức Shadow so với phép kiểm cộng dồn, đối chứng hiệu chỉnh đều,
+thứ tự phân rã và giới hạn suy luận nguyên nhân. 353/360 trường chính được tách
+khỏi 301/360 toàn chuỗi và 299/360 dữ liệu ETA; các mẫu số không bị nhập chung.
+
+Không chạy mô phỏng. Từ 720 hàng điều hợp cũ, bổ sung H và sai số có dấu vào
+Bảng 5.7; hệ số hiệu chỉnh đều sáng 1,031655, chiều 0,983046. Độ lệch H chiều
+0,2 giây khi gộp mọi bản ghi và 0,3 giây khi lấy tỷ số theo ngày là hai cách
+tổng hợp khác nhau, được giải thích trong hồ sơ. Từ hai lossless projection cũ
+của 360 lượt hệ thống đầy đủ, tính lại sai số theo khung: MAE giờ đầu sáng
+3,10→2,57 phút, chiều 3,00→3,18; MAE chuỗi chiều 0,688→0,671. Không tạo CI mới
+hoặc nhận ít khách đến sớm là bằng chứng dự báo chính xác hơn.
+
+PDF 56 trang, 23 bảng/7 hình/16 tài liệu tham khảo; SHA-256
+`e6e98867979e8f64181193854a0a509529cddab2ec26c7de439d1beb72bf6a60`.
+684/684 kiểm bảo toàn, ô số, phép gộp, nhãn/font/PDF đạt; ảnh các trang thay đổi
+đã rà. Nguồn các chương khác và gói chứng cứ nhúng cũ giữ nguyên. Bảng ánh xạ,
+kiểm kê, tự phản biện ba góc nhìn và khoảng thiếu chứng cứ ở
+`BIEN-TAP-CHUONG-5-2026-11-08.md` cạnh PDF; hồ sơ tái tính tại
+`chung-cu/chapter5-20261108/`. [Liên kết quyết định biên tập](benchmarking/thesis-via-rewrite-2026-10-29.md).
+
+Chưa có MAE đủ ba cách ước lượng, hai cấu hình trung gian hệ thống đầy đủ trên
+30 ngày, kiểm vận hành chỉ biết quá khứ hoặc latency từng quyết định. Việc cần
+kiểm tiếp được ghi rõ, không tự mở benchmark. Đề xuất đồng bộ thêm một câu về
+MAE chiều trong Kết luận ở lượt sau; chương đó chưa sửa. Không thay triển khai,
+baseline, WP, automation hoặc commit/push. Đây vẫn là hồ sơ ADR-078 của cây
+biên tập ngoài kho, tách khỏi ADR-078 thăm dò 15/10 của nhánh này.
+
+### Ghi nhận 08/11/2026 — bốn agent phản biện Chương 5 do người dùng vừa sửa
+
+Đọc snapshot mới61trang, Chương5 trang vật lý32–57,586dòng; không dùng mốc56trang
+của lượt trước làm đầu vào. Đúng4agent A/B/C/D đọc độc lập toàn chương, tạo4phiếu
+và5báo cáo chéo/phản hồi (A↔B/C, C→A/B, D→A/B/C, B→D). Tổng hợp tại
+`C:/Code/Report_INT3508-audit/ridebound/PHAN-BIEN-4-AGENT-CHUONG-5-2026-11-08.md`;
+snapshot/hash và phiếu gốc ở `chung-cu/review4-ch5-20261108/` cạnh PDF.
+
+Ưu tiên đề nghị: thu hẹp câu về CI chứa0, H trung bình chưa cô lập tác dụng riêng,
+tập khách chung chưa loại mọi tác động chọn khách; sửa quy ước giảm đến sớm=tốt.
+Giữ các MAE/CI/khách chung mới; giảm kể lại bảng5.4–5.6, chưa bắt buộc chia bảng.
+Đây là review cách viết, không xác nhận raw bởi4chuyên gia độc lập. Không sửa
+nguồn/PDF, chạy mô phỏng/suite, đổi baseline/WP/lịch hoặc commit/push. Bước kế
+tiếp đề xuất là áp dụng chỉnh câu có phạm vi nếu được giao; lượt review đã xong.
+
+### Ghi nhận 08/11/2026 — rút gọn 5.4 và đặt hình ngay dưới lời dẫn
+
+Theo yêu cầu mới, đã sửa trực tiếp báo cáo ngoài kho: neo cả bảy hình phần chính
+với đoạn giới thiệu thành khối không tách, không có đoạn văn/bảng chen giữa.
+Chương1–3 chỉ đổi dàn trang hình, văn xuôi và nội dung hình giữ nguyên.
+Chương5 chỉ rút nội dung5.4 và neo hình; các phần khác giữ nguyên.
+
+5.4 còn khoảng3trang thay6, giữ2bảng gọn (ba cách ước lượng và hiệu dự báo−PAD
+kèmCI), cân bằngH gần đúng, kết quả sáng/chiều, lượng phục vụ và kiểm khách
+chung/chuẩn hóa. Không nhận dự báo luôn tốt hoặcH trung bình cô lập nguyên nhân.
+Toàn bộ5.4 trước sửa lưu nguyên tại `chung-cu/short54-figures-20261108/`.
+PDF58trang,25bảng/7hình/16nguồn; SHA
+`c2dae8f4d66e8d24cc1774ab000d5c8ac25a81878b8a1c4c457cef278ae27de2`.
+108/108kiểm đạt, ba lượt pdfLaTeX sạch, render/rà58trang và riêng cả7hình.
+Hồ sơ: `C:/Code/Report_INT3508-audit/ridebound/RUT-GON-5-4-VA-VI-TRI-HINH-2026-11-08.md`.
+Không chạy mô phỏng/suite, sửa thuật toán/dữ liệu, đổi baseline/WP/lịch hoặc
+commit/push. Hoàn tất yêu cầu biên tập; các khoảng thiếu nghiên cứu giữ nguyên.
 
 ## 8. Work package tracker
 
@@ -7534,3 +7657,219 @@ Hourly ACTIVE cho đợt mới;one-off PAUSED. C30/E40GiB/AC/410MiB giữ nguyê
 Checkpoint local chi tiết: cost-cap-sensitivity-v1/CURRENT-STATUS.md vàcheckpoint.json.
 Không clone rồi chạy trùng trên máy công ty. Không phân tích partial hoặc đổi
 frozen inputs;driver tự đi tiếp sau2smoke. Chưa nhận có kết quả C60/C120.
+
+
+### Bảng5.2 bỏ ví dụ — 08/11/2026
+
+Theo yêu cầu, bỏ cột ví dụ và ghi chú minh họa dưới Bảng5.2 của khóa luận VIA ngoài kho; giữ nguyên tên cơ chế/quy tắc và mọi nội dung ngoài bảng. Biên dịch ba lượt sạch và kiểm ảnh bảng. PDF58trang; SHA 97efcecca0b802b315971424da4ba82bf5845617c1f9ef9198d67d08b84161d7. Backup tại C:/Code/Report_INT3508-audit/ridebound-scratchpad/table52-no-example-20261108/. Không đổi dữ liệu, baseline/WP hoặc chạy mô phỏng.
+
+
+### Thay mục1.1 theo văn bản người dùng — 08/11/2026
+
+Đã thay đủ chín đoạn mục Đặt vấn đề trong khóa luận VIA ngoài kho theo attachment60822904; chuyển6nguồn thành citekeys có sẵn, giữ Hình1.1 neo sau lời dẫn và toàn văn từ1.2trở đi. Không biên tập lại nội dung người dùng hoặc tái kiểm số nghiên cứu được trích. PDF59trang SHA e3d1368ade6dec64a3df7e8b4754c13e3ee7760d663dbebf72b21dd9dc6ad3a8; ba lượt pdfLaTeX sạch, kiểm ảnh trang12–15. Backup/verification: C:/Code/Report_INT3508-audit/ridebound-scratchpad/replace-introduction-20261108/. Không đổi triển khai, thực nghiệm, baseline/WP hoặc lịch.
+
+
+### Biên tập toàn khóa luận VIA và hai lượt rà độc lập — 08/11/2026
+
+Bổ sung ADR-088; chỉ biên tập tài liệu bên ngoài kho. PDF cuối 63 trang, 16 bảng, 7 hình,
+18 nguồn; SHA-256 `0d830defc551c8e13f74c39d233ca9da60ca48be624a453e0fda2ae72a64b0bf`.
+Chương 2–4: 8/6/11 trang; chương 5 còn 18 trang. Giữ dữ liệu, CI, khách chung, đối chứng phạt,
+kết quả chiều bất lợi và giới hạn hồi cứu. Hai agent kiểm độc lập nguồn và cấu trúc/văn phong;
+các sửa cụ thể được áp dụng, nguyên phiếu giữ theo SHA bản ứng viên 64 trang.
+Biên dịch ba lượt sạch, kiểm toàn bộ dẫn chiếu/phông và ảnh 63 trang; các ô số giữ lại trùng bản trước.
+Bản nộp tại `C:/Code/Report_INT3508-audit/ridebound/output/pdf/RideBound_KhoaLuan_BienTap.pdf`;
+nguồn LaTeX đã cập nhật tại chỗ. Bản trước, corpus và ZIP chứng cứ cũ giữ nguyên.
+Chi tiết: [hồ sơ biên tập](benchmarking/thesis-rebalance-and-reference-audit-2026-11-08.md).
+Không sửa mã hoặc chạy thực nghiệm; không nâng baseline/WP/quyền thực thi. Chưa tự bổ sung tiêu chí
+chọn ngưỡng Shadow 72/71 trên 55 ngày: chờ tác giả xác nhận nếu có căn cứ đã ghi.
+
+### Hợp nhất nền B và cách giải thích C — 09/11/2026
+
+Bổ sung ADR-088 theo attachment mới. Khóa luận VIA ngoài kho đã cập nhật nguồn LaTeX
+và PDF 65 trang, 18 bảng, 8 hình, 18 nguồn; SHA-256
+`81022a3112aacdc7dd751eedafd166867d3f932fb0a0a5d41f50d957b50970f1`.
+Giữ nền học thuật B, thêm ví dụ và sơ đồ theo cách dẫn C; A chỉ đối chiếu. Chương 5
+có chín mục, khách chung riêng; 9/9 thân bảng và các khối công thức trùng B.
+Giữ CI, chiều bất lợi, đối chứng phạt, phân rã có điều kiện và giới hạn thông tin tương lai.
+
+Hai agent rà packet 67 trang; xử lý các phát hiện cụ thể, rút lặp rồi kiểm lại bản
+65 trang. Build ba lượt sạch, không nhãn/citation/đích liên kết thiếu, 20 font nhúng;
+đã xem toàn bộ ảnh và sáu trang chi tiết. PDF bàn giao cùng byte với main.pdf,
+bản cũ và hồ sơ đầu vào giữ nguyên. Xem
+[hồ sơ hợp nhất](benchmarking/thesis-bc-integration-2026-11-09.md).
+
+Không sửa mã, chạy mô phỏng/.NET test hoặc nhận baseline mới; không đổi WP14R/WP15,
+H6 hoặc quyền thực thi. Bước còn cần nội dung từ tác giả: căn cứ chốt phân vị
+Shadow 72/71 trên tập 55 ngày. Không tự tạo tiêu chí tối ưu để khép điểm này.
+
+### Push khóa luận theo yêu cầu chủ — 09/11/2026
+
+Đã push 32 tệp lên `tsunflowerr/Report_INT3508`, nhánh
+`thesis/audit-fixes-2026-10-25`, commit `752c5083524414869b9c0a479a5ee7dd909484fc`.
+Remote cùng SHA; đủ nguồn, hình và PDF 65 trang. Kiểm build từ bộ tệp index độc lập
+đạt, nội dung từng trang trùng bản bàn giao. Không đụng thay đổi ứng dụng, cấu hình
+cá nhân hoặc raw/corpus; không đổi baseline/WP hoặc mở benchmark mới.
+
+
+## Public code migration — MIG-20261111
+
+**Decision / source boundary:** Theo yêu cầu trực tiếp của chủ kho, chuyển nguồn
+migration tiếp theo sang nhánh `dev` của `tsunflowerr/RideBound-Code`, pin
+`5d9f507d3968dd4d17cf912b3eab53ad6255a61f`. Giữ layout công khai hiện tại bằng ánh xạ `src/core/` → `src/`;
+không lấy thay đổi chưa commit trong checkout nguồn. Pin cũ và toàn bộ 35 batch
+đã xuất bản được giữ trong hồ sơ lịch sử, không viết lại commit.
+
+**Implementation status:** Đã push đúng một commit `bedecf1d444f0049bd149d117da365a1544486aa` lên
+`tsunflowerr/RideBound` / `main` lúc `2026-11-11T00:58:39+07:00`:
+`037-dev-domain-validation`, 1.926 dòng thay đổi (1.863 thêm, 63 xóa), 15 tệp
+chỉ trong `src/RideBound.Domain/`; parent `3ee7ce0614b7f6aa51f474825c59e6891ce8e1a6`, tree `53fd971293d67d750f07f6293079407be63e6e5d`.
+Nhóm phụ thuộc gồm ledger persistent/index publication, policy và khóa/ngân sách
+cam kết, relocation, dự báo thời gian di chuyển và kiểm tra vật lý/chất lượng lịch.
+Đây là chuyển mã/refactor có sẵn; chưa đo hay nhận kết quả tăng tốc mới.
+
+**Compatibility:** 12 tệp trùng byte nguồn dev; ba tệp `RoutePlan`, `RideRequest`,
+`RideBoundRun` có lớp tương thích cho module chưa chuyển. Giữ `RouteLeg`,
+`GetRemainingLegs`, `CreateNoOp` và hành vi boarding của overload cũ. Overload
+boarding có `allowLatePickup` tường minh thực hiện kiểm tra cửa sổ pickup của dev.
+Chưa tuyên bố mọi caller cũ đã chuyển sang kiểm tra mới. Hồ sơ lưu cả hash nguồn,
+hash payload và chênh lệch tương thích; không giấu thay đổi dưới nhãn byte-exact.
+
+**Verification / evidence:** `dotnet test RideBound.slnx` trên exact source-only
+preview và target đều 372/372 PASS; test công khai không sửa. Checkout kiểm tra
+riêng cùng production tree chạy test Domain dev và suite còn lại đạt 521/521,
+không skip. Hai case ngoài cửa sổ pickup gọi overload strict với
+`allowLatePickup:false`; toàn bộ assertion giữ nguyên. Test bổ sung, fixture,
+csproj và receipt ở ngoài public Git. Guard publisher 40/40 PASS. Target sạch,
+đúng tác giả/committer `tsunflowerr <23020155@vnu.edu.vn>`, remote main cùng SHA.
+Audit: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261111-dev-domain.json`;
+archive: `E:/Code/RideBound-rebuild-control/history/20261111-dev-domain`.
+
+**Migration next action:** Giữ heartbeat PAUSED và `user_pause.active=true`.
+Đã hết 36/36 batch; lần chuyển tiếp cần yêu cầu mới, pin dev ở trên là nguồn
+đang chọn. Tiếp tục nhóm Application/state/ACK và Algorithms tương thích theo
+phụ thuộc trước incidents/certificates/checkpoints; đánh giá chuyển caller boarding
+strict cùng test/fixture phù hợp khi được phép. Không tự chạy preparation helper
+đã có dữ liệu, không reset preview. Cap mặc định 1.499; ngoại lệ 2.000 chỉ batch
+037 của yêu cầu này, bên cạnh các ngoại lệ lịch sử đã xuất bản.
+
+**Research boundary:** Mốc này chỉ cập nhật trạng thái migration công khai,
+không thay ADR-077/ADR-078 hiện có, next actions nghiên cứu, baseline dev hay
+WP14R/WP15. Giữ Domain/Application độc lập, cùng versioned Runner, ADR-017 retry
+hash toàn envelope và regression simTime/formatting, bảy test snapshot, chín
+golden behavior future. Public Runner vẫn ở mốc physical B1/tiny replay;
+certificates `notProduced`, chưa hoàn tất migration. Không mở workload khoa học,
+chép BeGo, thay corpus/results/source edits hoặc automation khác.
+
+
+## Public code migration — MIG-20261115
+
+**Decision / implementation:** Theo yêu cầu tiếp tục một commit hơn 1k dòng,
+đã push `628da26483310cfc92b72b9f67344cf1935e26c6` lên `tsunflowerr/RideBound` / `main` lúc
+`2026-11-15T23:27:33+07:00`. Batch `038-dev-incident-state`: 1.052 dòng thay đổi
+(1.040 thêm, 12 xóa), bốn tệp chỉ trong `src/`, parent `bedecf1d444f0049bd149d117da365a1544486aa`,
+tree `dfb6fc67f1b431f199caac8d7fe0884ff24b9213`. Nguồn vẫn là dev `5d9f507d3968dd4d17cf912b3eab53ad6255a61f`, mapping
+`src/core/` → `src/`; không lấy thay đổi chưa commit của người dùng.
+
+**Contracts / boundary:** Chuyển immutable incident/breach history của Domain,
+typed internal incident events và ledgers trong OnlineState. Reducer derive tập
+khách bị ảnh hưởng từ xe đang nhận khách, giữ lịch sử sau resolve và chuyển toàn
+trạng thái qua pending/matching-ACK coordinator hiện có. Lỗi không áp dụng committed
+state. Reducer nay gọi overload boarding tường minh: mặc định strict pickup window;
+chế độ constructor opt-in ghi late pickup vẫn giữ cửa sổ đã nhận, không bật mặc định.
+Các guard canonical epoch/event sequence và bootstrap không nhận rider preload
+được chuyển cùng snapshot reducer hoàn chỉnh của dev.
+
+Ba tệp trùng byte dev. OnlineState thêm overload bốn tham số tương thích caller
+cũ, khởi tạo hai ledger rỗng; overload năm/sáu tham số của dev giữ nguyên. Không
+thay Domain boarding compatibility đã ghi ở MIG-20261111. Chưa chuyển Runner
+incident wire mapping, canonical commitment/incident serialization, independent
+decision validator hoặc certificate production: không tuyên bố incident recovery
+online end-to-end/certification đã hoàn tất.
+
+**Verification:** Exact source-only preview và target đều chạy
+`dotnet test RideBound.slnx` đạt 372/372, public test subtree không đổi. Checkout
+riêng cùng production subtree đạt 548/548 với test Domain dev đầy đủ và State
+tests liên quan: incident open/resolve/affected rider, duplicate/stale/breach
+invariants, atomic reduction, commitment ledger matching ACK và late pickup.
+Hai pickup-window theory case giữ mọi assertion và dùng overload strict tường minh
+như hồ sơ 037; không có test skip. File test/fixture/csproj chỉ giữ cục bộ.
+Publisher guards 40/40, cap mặc định 1.499, không thêm ngoại lệ. Đúng author/committer
+`tsunflowerr <23020155@vnu.edu.vn>`, target sạch và remote main cùng SHA.
+Audit ngoài public Git: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261115-dev-incident-state.json`;
+archive `E:/Code/RideBound-rebuild-control/history/20261115-dev-incident-state`.
+
+**Migration next action / authority:** 37/37 batch đã xuất bản; giữ heartbeat
+PAUSED, `user_pause.active=true`. Lần 039+ cần yêu cầu trực tiếp mới. Bước phụ thuộc
+kế tiếp là independent commitment decision validation cùng projection cần thiết,
+rồi Runner mapping/hash/action integration; không tự chuẩn bị hoặc xuất bản tiếp.
+Giữ các preview index đã kiểm, toàn bộ prefix/appointment cũ và payload/receipt.
+
+Đây chỉ là mốc migration, không đổi nghiên cứu/ADR-077/078, thesis edits, baseline
+dev hay WP14R/WP15. Giữ Domain/Application độc lập, cùng versioned Runner,
+ADR-017 whole-envelope retry hashing/simTime/formatting, bảy snapshot cases và chín
+golden behavior future. Public B1/tiny replay còn nguyên, certificates `notProduced`;
+không nhận kết quả khoa học/scale/hiệu năng hay hoàn thành toàn bộ migration.
+Không chạy workload nghiên cứu hoặc sửa source/user edits/corpora/results/automation khác.
+
+
+## Public code migration — MIG-20261116
+
+**Implementation:** Theo yêu cầu tiếp tục một commit, đã publish `039-dev-commitment-decision-validation` lúc `2026-11-16T20:59:54+07:00` thành `fa64d9fba70ce9cf11b19b0a45467211277aa89d` trên `main`. Parent `628da26483310cfc92b72b9f67344cf1935e26c6`, tree `9b2364cbf73142cff6ab46529ab03b3c7c127374`; 1.307 dòng thay đổi trong năm tệp `src/`, đúng source pin dev `5d9f507d3968dd4d17cf912b3eab53ad6255a61f` qua mapping `src/core/` → `src/`. Batch thêm independent commitment decision validator và cập nhật route/promise projection phụ thuộc.
+
+**Verification:** `dotnet test RideBound.slnx` tại target đạt 372/372, 0 failed/skipped. Preview mở rộng với test lịch sử Application liên quan đạt 454/454, 0 failed/skipped; mười test source chỉ dùng trong preview, không đưa vào public commit vì phạm vi hiện tại chỉ `src/`. Hash payload, parent/tree, allowlist, cap mặc định 1.499, author/committer và remote equality đã audit. Checkout `dev` cũ cùng mọi user edits được giữ nguyên. Audit: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261116-dev-commitment-validation.json`.
+
+**Giới hạn / bước tiếp theo:** Commitment validator và projection nay có trong public source; Runner wire/hash mapping và certificate transport/production chưa chuyển ở batch này. Giữ migration heartbeat PAUSED, `user_pause.active=true`; yêu cầu này chỉ cho phép một publication. Không thay baseline, ADR nghiên cứu, claim khoa học, WP14R/WP15, corpora hoặc results.
+
+
+## Public code migration — MIG-20261117
+
+**Implementation:** Theo yêu cầu tiếp tục một commit trong phạm vi `src/`, đã publish `040-light-decision-hash` lúc `2026-11-17T23:20:22+07:00` thành `faa82760a08a131d03d624dda64ea4f6d7885dee` trên `main`. Parent `fa64d9fba70ce9cf11b19b0a45467211277aa89d`, tree `3e8d582ac040f935fb7ca804ff946671bea1a30d`; 119 dòng thay đổi (98 thêm/21 xóa) trong `src/RideBound.Contracts/Serialization/ProtocolHash.cs`, blob exact từ dev pin `5d9f507d3968dd4d17cf912b3eab53ad6255a61f`. Bổ sung chế độ hash quyết định `light-v1` dùng domain riêng và stream các phần input canonical theo thứ tự; giữ nguyên cách đóng khung hash v1 đã phát hành.
+
+**Verification:** `dotnet test RideBound.slnx` ở preview và target đạt 372/372. Preview mở rộng với `ProtocolHashTests.cs` lịch sử để kiểm tra các vector `light-v1` đạt 373/373; test bổ sung chỉ ở local preview, không đưa vào commit theo phạm vi `src/` đã chốt. Payload/tree/parent, cap mặc định 1.499, allowlist, author/committer, remote equality và working tree sạch đã audit. Audit ngoài public Git: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261117-light-decision-hash.json`.
+
+**Giới hạn / bước tiếp theo:** Đây là phần protocol hash độc lập; tích hợp chế độ này vào `RunnerSession` và serialization/hash trạng thái online chưa nằm trong commit này. Batch commitment-action bị giữ nguyên chưa publish vì test helper cần sửa ngoài phạm vi `src/`. Heartbeat vẫn PAUSED, `user_pause.active=true`; yêu cầu này chỉ cho phép một publication. Không thay baseline/claim nghiên cứu, thesis, WP14R/WP15 hoặc kết quả khoa học.
+
+
+## Public code migration — MIG-20261118
+
+**Implementation:** Theo yêu cầu một commit tiếp theo trong phạm vi `src/`, đã xuất bản `041-buffered-ndjson-reader` thành `52120265168c3b17e7a9efa042def81858183602` trên `main`; parent `faa82760a08a131d03d624dda64ea4f6d7885dee`, tree `159fc145cb56b44eb4c2546141d3d9c79646c293`. Thay đổi 137 dòng (78 thêm/59 xóa) trong duy nhất `src/RideBound.Runner/Protocol/NdjsonReader.cs`, từ dev pin `5d9f507d3968dd4d17cf912b3eab53ad6255a61f`. Reader quét delimiter theo khối byte có giới hạn, giữ giới hạn dòng 1 MiB mặc định, CRLF, xử lý dòng quá dài, EOF thiếu newline và UTF-8 nghiêm ngặt. Payload SHA-256 `6188c12ae7dde7647053b5a57580a5eeb13979b05531c50a3d7b83e9a09f000c`.
+
+**Verification / boundary:** Target `dotnet test RideBound.slnx` đạt 372/372; preview cục bộ có thêm hai regression ranh giới buffer đạt 374/374 nhưng không publish test. Commit chỉ gồm một file `src/`, 137 dòng, dưới cap 1.499. Author/committer đúng `tsunflowerr <23020155@vnu.edu.vn>`, working tree target sạch, remote `main` bằng commit. Audit ngoài public Git: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261118-buffered-ndjson-reader.json`. Không chạy benchmark hoặc tuyên bố kết quả hiệu năng.
+
+**Giới hạn / bước tiếp theo:** Giới hạn CLI cấu hình line bytes và tích hợp `Program.cs` chưa thuộc batch; bước migration tiếp theo cần yêu cầu mới. Heartbeat giữ PAUSED, `user_pause.active=true`; không có publication nào khác được cấp phép. Đây không phải hoàn tất migration hoặc bằng chứng khoa học/hiệu năng.
+
+
+## Public code migration — MIG-20261118 (streamed response writer)
+
+**Implementation:** Theo yêu cầu tiếp tục đúng một commit `src/`, đã publish `042-streamed-ndjson-responses` thành `14ff1f84fedae3b1cd39740e1768c0a3e0728cea` trên `main`; parent `52120265168c3b17e7a9efa042def81858183602`, tree `0ed6082a9dadaf2fa8f7d159751b0459cb330be2`. Commit thêm 64 dòng trong `NdjsonWriter.cs` và `StreamedResponse.cs`: lưu response dưới dạng các mảnh byte, ghi từng mảnh rồi thêm một LF; đường ghi envelope hiện hữu giữ nguyên. Nguồn là dev pin `5d9f507d3968dd4d17cf912b3eab53ad6255a61f`; comment workload/ADR không được xác minh đã được thay bằng mô tả trung tính.
+
+**Verification / giới hạn:** Target `dotnet test RideBound.slnx` đạt 372/372; preview riêng có hai regression cho framing/flush và decode/memoization đạt 374/374, không publish test. Commit chỉ có hai path `src/`, remote `main` khớp SHA, target sạch. Chưa có caller production session/checkpoint sử dụng API này trong batch; không tuyên bố đo được lợi ích hiệu năng. Audit ngoài public Git: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261118-streamed-ndjson-responses.json`. Heartbeat giữ PAUSED và `user_pause.active=true`; bước tiếp theo cần yêu cầu mới.
+
+
+## Public code migration — MIG-20261119
+
+**Implementation:** Theo yêu cầu chuyển tiếp một cụm khoảng 2.000 dòng từ `dev`, đã xuất bản `043-dev-commitment-validation-rules` lúc `2026-11-19T21:30:23+07:00` thành `26262693d45c761f727c9b498d01772664aee401` trên `main`. Parent `14ff1f84fedae3b1cd39740e1768c0a3e0728cea`, tree `d268c74e9dc2927a4d0210a7b90bb8fc834a8cde`; 1.875 dòng thay đổi trong 10 tệp (5 `src/`, 5 `tests/`). Nguồn là các blob đã commit ở legacy `dev` pin `daf13372b4a45edaa633ebea0207210752a8fee0`; test được map từ `src/core/tests/` sang `tests/`.
+
+**Behavior / tests:** Validator tách nhánh mở promise ban đầu và kiểm tra revision, đồng bộ policy/ledger/lock contract theo dev hiện hành; test ứng dụng bao phủ validator và cập nhật fixture/policy test Domain theo chữ ký hiện tại. Preview chính xác và publisher target đều `dotnet test RideBound.slnx` **380/380 PASS**. Remote `main` bằng commit; target sạch; author/committer `tsunflowerr <23020155@vnu.edu.vn>`, không co-author. Audit: `E:/Code/RideBound-rebuild-control/logs/publication-audit-20261119-dev-commitment-validation-rules.json`.
+
+**Scope / next action:** Chỉ một batch được cấp phép; ngưỡng 2.000 dòng chỉ áp dụng cho batch này, mặc định 1.499 vẫn giữ nguyên. Migration heartbeat tiếp tục **PAUSED**, `user_pause.active=true`; không có commit tiếp theo nếu chưa có yêu cầu mới. Thay đổi là một lát cắt code và regression test từ dev, không phải toàn bộ branch, không phải chứng nhận/kết quả khoa học/hiệu năng và không hoàn tất migration. Giữ Domain/Application độc lập, versioned Runner và mọi user edits trong checkout nguồn.
+
+
+## Public code migration — MIG-20261120
+
+**Implementation:** Theo yêu cầu trực tiếp “Commit tiếp đi”, đã xuất bản đúng một batch `044-forward-slack-profiles` lúc `2026-11-20T00:14:31+07:00` thành `42ccd114258ff255e420bba62368dcfda2c8d418` trên `main`. Parent `26262693d45c761f727c9b498d01772664aee401`, tree `20c8e4b444ba0bbfa7545c940a9197e2f0854d92`; 924 dòng thay đổi trong ba tệp: `ForwardSlackProfile.cs`, mã lỗi tương thích `SlackProfileFailed`, và test profile/cache.
+
+**Behavior / tests:** Profile ghi độ chờ và slack theo từng stop, tính một giới hạn trễ bảo thủ ở đầu route, và cache chỉ dùng lại khi khóa lịch trình đầy đủ không đổi. Profile không thay thế `PhysicalPlanValidator`. Năm test standalone bao phủ tính toán profile, tính khả thi của mọi độ trễ trong chứng nhận, invalidation cache và tương đương cached/uncached. `dotnet test RideBound.slnx` đạt 385/385 ở preview và target. Ba test tích hợp generator được giữ nguyên trong archive cục bộ để chuyển cùng phần cache-generator; không đưa vào test project hiện tại do constructor đó chưa được chuyển.
+
+**Provenance / boundary:** Production blob lấy từ legacy `dev` pin `68cd8ff4f12704e1cac1e6e145441100f73f2775`; test migration chỉ giữ nhóm assertion standalone. Commit nằm dưới cap mặc định 1.499, không có ngoại lệ dòng. Remote `main` bằng commit; working tree target sạch; đúng author/committer `tsunflowerr <23020155@vnu.edu.vn>`, không co-author. Audit ngoài public Git: `E:\Code\RideBound-rebuild-control\logs\publication-audit-20261120-forward-slack-profiles.json`. Không đo hiệu năng hoặc tuyên bố kết quả nghiên cứu; không tạo ADR mới vì ranh giới nghiên cứu không đổi.
+
+**Next action:** Đây chỉ là một one-off; giữ migration heartbeat **PAUSED** và `user_pause.active=true`. Cache-generator integration và các module tiếp theo cần yêu cầu mới.
+
+
+## Public code migration — MIG-20261120 (candidate portfolio)
+
+**Implementation:** Theo yêu cầu trực tiếp “Push thêm cái nữa”, đã xuất bản đúng một batch `045-candidate-portfolio-retainer` lúc `2026-11-20T01:35:35+07:00` thành `4e08bd56d21a18c5e559be440efa72ae5f4902e8` trên `main`. Parent `42ccd114258ff255e420bba62368dcfda2c8d418`, tree `0a207b80e1037ef04e8b1b6f2b5c19e4709e49d5`; 1.036 dòng thay đổi trong ba tệp: thêm `CandidatePortfolioRetainer`, test portfolio/fleet-selection và trường optional `CertifiedForwardSlackMilliseconds` cho `InsertionCandidate` để lưu tín hiệu xếp hạng.
+
+**Behavior / tests:** Retainer giữ no-op, anchor theo service-set và biến thể ổn định cho incumbent khi giới hạn portfolio; thứ tự xác định và kiểm tra cấu trúc candidate trước khi trả retained/omitted. `dotnet test RideBound.slnx` đạt 392/392 trong preview và target. Commit ở dưới cap mặc định 1.499; public `main` bằng SHA, working tree target sạch.
+
+**Provenance / boundary:** Retainer và regression tests lấy từ legacy `dev` pin `68cd8ff4f12704e1cac1e6e145441100f73f2775`; trường optional lấy từ ancestor `d48b115b118f6022f55f02b861872bc8e9a7bde4` và được thêm mà không thay các trường target hiện có. Batch này chưa nối retainer vào candidate generator/online runner nên không tuyên bố tích hợp hay cải thiện hiệu năng. Audit cục bộ: `E:\Code\RideBound-rebuild-control\logs\publication-audit-20261120-candidate-portfolio-retainer.json`; preview hỏng đầu tiên và log được giữ nguyên. Heartbeat tiếp tục **PAUSED**, `user_pause.active=true`; yêu cầu này chỉ cho phép một commit.
