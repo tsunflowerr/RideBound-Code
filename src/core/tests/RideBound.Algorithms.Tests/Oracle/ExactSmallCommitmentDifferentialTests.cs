@@ -155,7 +155,7 @@ public sealed class ExactSmallCommitmentDifferentialTests
                 HardVectorOptions());
 
             Assert.True(result.IsSuccess, $"seed={seed}; {result.Witness?.Message}");
-            var decision = result.Decision!.Decision;
+            var decision = result.Decision!;
             Assert.Equal(
                 options.Select(value => value.CandidateId).Order(StringComparer.Ordinal),
                 solver.LastProblem!.Options.Select(value => value.OptionId).Order(StringComparer.Ordinal));
@@ -503,7 +503,7 @@ public sealed class ExactSmallCommitmentDifferentialTests
             HardVectorOptions());
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
-        var decision = result.Decision!.Decision;
+        var decision = result.Decision!;
         var chosen = decision.VehiclePlans.Single().Candidate;
         Assert.False(chosen.IsNoOp);
         Assert.True(

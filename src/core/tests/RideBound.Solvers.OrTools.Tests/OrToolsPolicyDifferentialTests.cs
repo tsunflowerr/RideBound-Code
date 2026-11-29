@@ -35,7 +35,6 @@ public sealed class OrToolsPolicyDifferentialTests
             var production = new SolverBackedFleetSelector(
                 new OrToolsCandidateSelectionSolver()).Select(
                     fixture.Sets,
-                    SolverBackedObjectiveProfile.HardVector,
                     executionBudget,
                     accounting,
                     new AllowAllValidator(),

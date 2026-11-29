@@ -74,7 +74,7 @@ public sealed class DispatchStep
                 solved.Witness!.Message);
         }
 
-        var decision = solved.Decision!.Decision;
+        var decision = solved.Decision!;
         var validationPolicies = context.Policies;
 
         var validation = _commitmentValidator.Validate(

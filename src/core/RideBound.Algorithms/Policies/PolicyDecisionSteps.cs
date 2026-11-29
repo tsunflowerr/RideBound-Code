@@ -4,11 +4,10 @@ using RideBound.Algorithms.Commitments;
 namespace RideBound.Algorithms.Policies;
 
 /// <summary>
-/// The two decision steps that the policy classes share: apply a fleet selection the caller has already
-/// validated, and turn a candidate generation failure into a decision failure. The class keeps the name of the
-/// rolling-penalty policy (B2), which owned these steps and was removed.
+/// The two closing steps of a dispatch decision: apply a fleet selection the caller has already validated, and
+/// turn a candidate generation failure into a decision failure.
 /// </summary>
-public static class RevisionPenaltyPolicy
+public static class PolicyDecisionSteps
 {
     internal static DispatchDecisionResult Finish(
         CommitmentMechanismContext context,
@@ -29,7 +28,7 @@ public static class RevisionPenaltyPolicy
     internal static DispatchDecisionResult GenerationFailure(
         CandidateGenerationWitness witness) =>
         DispatchDecisionResult.Failure(
-            new RollingCostWitness(
+            new DecisionWitness(
                 DecisionFailureCodes.CandidateGenerationFailed,
                 witness.Message));
 }

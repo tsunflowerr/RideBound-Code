@@ -28,8 +28,7 @@ public sealed class SolverBackedFleetSelectionTests
     public void Empty_vehicle_candidate_set_reports_infeasibility_not_id_collision()
     {
         var result = Select(
-            [Set(AlgorithmTestData.VehicleOne)],
-            SolverBackedObjectiveProfile.RollingCost);
+            [Set(AlgorithmTestData.VehicleOne)]);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(
@@ -51,8 +50,7 @@ public sealed class SolverBackedFleetSelectionTests
                 Set(
                     AlgorithmTestData.VehicleTwo,
                     Candidate("duplicate", AlgorithmTestData.VehicleTwo, [], 0)),
-            ],
-            SolverBackedObjectiveProfile.RollingCost);
+            ]);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(
@@ -64,7 +62,7 @@ public sealed class SolverBackedFleetSelectionTests
     }
 
     [Fact]
-    public void Rolling_cost_mapping_enforces_request_uniqueness_and_cost_order()
+    public void Mapping_enforces_request_uniqueness_and_cost_order()
     {
         var request = new RequestId("request-1");
         var first = AlgorithmTestData.VehicleOne;
@@ -75,7 +73,7 @@ public sealed class SolverBackedFleetSelectionTests
             Set(second, Candidate("v2-noop", second, [], 0), Candidate("v2-accept", second, [request], 20)),
         };
 
-        var result = Select(sets, SolverBackedObjectiveProfile.RollingCost);
+        var result = Select(sets);
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
         Assert.Equal(
@@ -100,7 +98,6 @@ public sealed class SolverBackedFleetSelectionTests
         };
         var result = Select(
             sets,
-            SolverBackedObjectiveProfile.RollingCost,
             validator: new FleetValidator(
                 selection => selection.AcceptedRequestCount == 0));
 
@@ -176,7 +173,7 @@ public sealed class SolverBackedFleetSelectionTests
         Assert.True(result.IsSuccess, result.Witness?.Message);
         Assert.Equal(
             CandidateSelectionSolveStatus.SafeFallback,
-            result.Decision!.Decision.SelectionExecution!.SolveResult.Status);
+            result.Decision!.SelectionExecution!.SolveResult.Status);
     }
 
     /// <summary>
@@ -211,7 +208,7 @@ public sealed class SolverBackedFleetSelectionTests
         // per vehicle. There is no utilization or revision level.
         var (sets, hard) = NoOpAndTwoPricedInsertions();
 
-        var result = Select(sets, SolverBackedObjectiveProfile.HardVector, hardAssessments: hard);
+        var result = Select(sets, hardAssessments: hard);
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
         CandidateSelectionObjectiveLevel[] levels =
@@ -239,7 +236,6 @@ public sealed class SolverBackedFleetSelectionTests
 
     private static SolverBackedFleetSelectionResult Select(
         IReadOnlyList<VehicleCandidateSet> sets,
-        SolverBackedObjectiveProfile profile,
         IReadOnlyDictionary<string, HardVectorCandidateAssessment>?
             hardAssessments = null,
         IFleetSelectionValidator? validator = null)
@@ -255,12 +251,19 @@ public sealed class SolverBackedFleetSelectionTests
             0).Value!;
         return new SolverBackedFleetSelector(new ExactTestSolver()).Select(
             sets,
-            profile,
             budget,
             accounting,
             validator ?? new FleetValidator(_ => true),
-            hardAssessments: hardAssessments);
+            hardAssessments ?? TrivialAssessments(sets));
     }
+
+    /// <summary>One assessment per candidate id, for tests that do not exercise the commitment gate.</summary>
+    private static Dictionary<string, HardVectorCandidateAssessment> TrivialAssessments(
+        IReadOnlyList<VehicleCandidateSet> sets) =>
+        sets.SelectMany(set => set.Candidates)
+            .Select(candidate => candidate.CandidateId)
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(id => id, id => new HardVectorCandidateAssessment(id), StringComparer.Ordinal);
 
     private static VehicleCandidateSet Set(
         VehicleId vehicleId,

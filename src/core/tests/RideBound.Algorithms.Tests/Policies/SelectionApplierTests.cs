@@ -143,7 +143,7 @@ public sealed class SelectionApplierTests
         Assert.True(result.IsSuccess, result.Witness?.Message);
         var action = Assert.Single(result.Decision!.RequestActions);
         Assert.Equal(RequestDecisionOutcome.Rejected, action.Outcome);
-        Assert.Equal(RollingCostReasonCodes.NoFeasibleInsertion, action.ReasonCode);
+        Assert.Equal(DispatchReasonCodes.NoFeasibleInsertion, action.ReasonCode);
         var pruned = new InsertionCandidateGenerator().Generate(state, Options).VehicleCandidates!
             .SelectMany(set => set.PrunedCandidates)
             .ToArray();

@@ -64,8 +64,6 @@ public sealed class ZoneDemandRates
     /// <summary>1 when the destination prior was empty and the uniform fallback was used.</summary>
     public int DestinationFallbacks { get; }
 
-    public int ObservedIntervals => observedOrigin.Length;
-
     public static ZoneDemandRates Create(
         ShareabilityNetwork network,
         IReadOnlyList<double> arrivals,

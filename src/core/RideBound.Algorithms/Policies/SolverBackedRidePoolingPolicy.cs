@@ -51,32 +51,6 @@ public sealed record SolverBackedRidePoolingPolicyOptions
     public DeterministicCandidateSelectionExecutionBudget ExecutionBudget { get; }
 }
 
-public sealed record SolverBackedPolicyDecision(
-    DispatchDecision Decision);
-
-public sealed record SolverBackedPolicyDecisionResult
-{
-    private SolverBackedPolicyDecisionResult(
-        SolverBackedPolicyDecision? decision,
-        RollingCostWitness? witness)
-    {
-        Decision = decision;
-        Witness = witness;
-    }
-
-    public bool IsSuccess => Decision is not null;
-
-    public SolverBackedPolicyDecision? Decision { get; }
-
-    public RollingCostWitness? Witness { get; }
-
-    public static SolverBackedPolicyDecisionResult Success(
-        SolverBackedPolicyDecision decision) => new(decision, null);
-
-    public static SolverBackedPolicyDecisionResult Failure(
-        RollingCostWitness witness) => new(null, witness);
-}
-
 /// <summary>
 /// Production policy path for C1. It generates the shared physical
 /// candidate set once, performs only the named mechanism gate/assessment, maps
@@ -104,7 +78,7 @@ public sealed class SolverBackedRidePoolingPolicy
         _physicalValidator = new PhysicalPlanValidator();
     }
 
-    public SolverBackedPolicyDecisionResult Decide(
+    public DispatchDecisionResult Decide(
         CommitmentMechanismContext context,
         CandidateGenerationOptions generationOptions,
         SolverBackedRidePoolingPolicyOptions policyOptions)
@@ -119,8 +93,7 @@ public sealed class SolverBackedRidePoolingPolicy
 
         if (!generated.IsSuccess)
         {
-            return SolverBackedPolicyDecisionResult.Failure(
-                RevisionPenaltyPolicy.GenerationFailure(generated.Witness!).Witness!);
+            return PolicyDecisionSteps.GenerationFailure(generated.Witness!);
         }
 
         // The C1 hard gate keeps only the candidates the commitment validator accepts.
@@ -143,8 +116,8 @@ public sealed class SolverBackedRidePoolingPolicy
 
         if (!accounting.IsSuccess)
         {
-            return SolverBackedPolicyDecisionResult.Failure(
-                new RollingCostWitness(
+            return DispatchDecisionResult.Failure(
+                new DecisionWitness(
                     accounting.Failure!.Code,
                     accounting.Failure.Message));
         }
@@ -156,7 +129,6 @@ public sealed class SolverBackedRidePoolingPolicy
             _physicalValidator);
         var selected = _selector.Select(
             candidates,
-            SolverBackedObjectiveProfile.HardVector,
             policyOptions.ExecutionBudget,
             accounting.Value!,
             validator,
@@ -164,26 +136,25 @@ public sealed class SolverBackedRidePoolingPolicy
 
         if (!selected.IsSuccess)
         {
-            return SolverBackedPolicyDecisionResult.Failure(selected.Witness!);
+            return DispatchDecisionResult.Failure(selected.Witness!);
         }
 
-        var finished = RevisionPenaltyPolicy.Finish(
+        var finished = PolicyDecisionSteps.Finish(
             context,
             candidates,
             FleetSelectionResult.Success(selected.Selection!.Selection));
 
         if (!finished.IsSuccess)
         {
-            return SolverBackedPolicyDecisionResult.Failure(finished.Witness!);
+            return finished;
         }
 
-        var decision = finished.Decision! with
-        {
-            SelectionExecution = selected.Selection.Execution,
-            GenerationDiagnostics = generated.Diagnostics,
-        };
-        return SolverBackedPolicyDecisionResult.Success(
-            new SolverBackedPolicyDecision(decision));
+        return DispatchDecisionResult.Success(
+            finished.Decision! with
+            {
+                SelectionExecution = selected.Selection.Execution,
+                GenerationDiagnostics = generated.Diagnostics,
+            });
     }
 
     private static DomainResult<CandidateSelectionPreSolveAccounting>
@@ -224,10 +195,10 @@ public sealed class SolverBackedRidePoolingPolicy
         return sum;
     }
 
-    private static SolverBackedPolicyDecisionResult AssessmentFailure(
+    private static DispatchDecisionResult AssessmentFailure(
         CommitmentAssessmentWitness witness) =>
-        SolverBackedPolicyDecisionResult.Failure(
-            new RollingCostWitness(
+        DispatchDecisionResult.Failure(
+            new DecisionWitness(
                 DecisionFailureCodes.CommitmentAssessmentFailed,
                 witness.Message));
 

@@ -20,13 +20,13 @@ public sealed class CandidateFleetSelector
         if (missing is not null)
         {
             return FleetSelectionResult.Failure(
-                new RollingCostWitness(
+                new DecisionWitness(
                     DecisionFailureCodes.NoVehiclePlan,
                     "Every vehicle requires at least one feasible plan, including no-op."));
         }
 
         FleetSelection? best = null;
-        RollingCostWitness? overflow = null;
+        DecisionWitness? overflow = null;
         Enumerate(
             index: 0,
             orderedSets,
@@ -44,7 +44,7 @@ public sealed class CandidateFleetSelector
 
         return FleetSelectionResult.Failure(
             overflow
-            ?? new RollingCostWitness(
+            ?? new DecisionWitness(
                 DecisionFailureCodes.NoVehiclePlan,
                 "No globally consistent fleet candidate set exists."));
     }
@@ -57,7 +57,7 @@ public sealed class CandidateFleetSelector
         int acceptedCount,
         long operationalCost,
         ref FleetSelection? best,
-        ref RollingCostWitness? overflow)
+        ref DecisionWitness? overflow)
     {
         if (index == vehicleCandidateSets.Count)
         {
@@ -99,7 +99,7 @@ public sealed class CandidateFleetSelector
             }
             catch (OverflowException)
             {
-                overflow ??= new RollingCostWitness(
+                overflow ??= new DecisionWitness(
                     DecisionFailureCodes.OperationalCostOverflow,
                     "Fleet operational cost exceeded the integer range.");
                 continue;

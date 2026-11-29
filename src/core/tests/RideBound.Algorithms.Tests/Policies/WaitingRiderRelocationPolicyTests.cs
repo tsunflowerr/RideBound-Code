@@ -38,7 +38,7 @@ public sealed class WaitingRiderRelocationPolicyTests
             CostFirst());
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
-        var decision = result.Decision!.Decision;
+        var decision = result.Decision!;
         var proposed = decision.ProposedState.Run;
         Assert.Equal(AlgorithmTestData.VehicleTwo, proposed.Requests[Waiting].AssignedVehicleId);
         Assert.Equal(RequestLifecycle.WaitingPickup, proposed.Requests[Waiting].Lifecycle);
@@ -116,7 +116,7 @@ public sealed class WaitingRiderRelocationPolicyTests
             CostFirst());
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
-        var proposed = result.Decision!.Decision.ProposedState.Run;
+        var proposed = result.Decision!.ProposedState.Run;
         Assert.Equal(AlgorithmTestData.VehicleOne, proposed.Requests[Waiting].AssignedVehicleId);
         Assert.DoesNotContain(solver.LastProblem!.ObjectiveLevels, level => level.Name == "relocation-candidate-count");
         Assert.All(solver.LastProblem.Options, option => Assert.Null(option.RelocationOut ?? option.RelocationIn));
@@ -135,7 +135,7 @@ public sealed class WaitingRiderRelocationPolicyTests
             CostFirst());
 
         Assert.True(result.IsSuccess, result.Witness?.Message);
-        var decision = result.Decision!.Decision;
+        var decision = result.Decision!;
         Assert.Equal(AlgorithmTestData.VehicleOne, decision.ProposedState.Run.Requests[Waiting].AssignedVehicleId);
         var pruned = Assessed(fixture.Context, dropVehicle: null).Batch!.FeasibleCandidateSets
             .SelectMany(set => set.PrunedCandidates)

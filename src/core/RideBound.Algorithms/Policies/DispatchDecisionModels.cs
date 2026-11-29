@@ -32,7 +32,7 @@ public sealed record FleetSelectionResult
 {
     private FleetSelectionResult(
         FleetSelection? selection,
-        RollingCostWitness? witness)
+        DecisionWitness? witness)
     {
         Selection = selection;
         Witness = witness;
@@ -42,12 +42,12 @@ public sealed record FleetSelectionResult
 
     public FleetSelection? Selection { get; }
 
-    public RollingCostWitness? Witness { get; }
+    public DecisionWitness? Witness { get; }
 
     public static FleetSelectionResult Success(FleetSelection selection) =>
         new(selection, null);
 
-    public static FleetSelectionResult Failure(RollingCostWitness witness) =>
+    public static FleetSelectionResult Failure(DecisionWitness witness) =>
         new(null, witness);
 }
 
@@ -62,7 +62,7 @@ public sealed record DispatchDecisionResult
 {
     private DispatchDecisionResult(
         DispatchDecision? decision,
-        RollingCostWitness? witness)
+        DecisionWitness? witness)
     {
         Decision = decision;
         Witness = witness;
@@ -72,18 +72,18 @@ public sealed record DispatchDecisionResult
 
     public DispatchDecision? Decision { get; }
 
-    public RollingCostWitness? Witness { get; }
+    public DecisionWitness? Witness { get; }
 
     public static DispatchDecisionResult Success(
         DispatchDecision decision) =>
         new(decision, null);
 
     public static DispatchDecisionResult Failure(
-        RollingCostWitness witness) =>
+        DecisionWitness witness) =>
         new(null, witness);
 }
 
-public sealed record RollingCostWitness(
+public sealed record DecisionWitness(
     string Code,
     string Message);
 
@@ -99,7 +99,7 @@ public static class DecisionFailureCodes
         "COMMITMENT_ASSESSMENT_FAILED";
 }
 
-public static class RollingCostReasonCodes
+public static class DispatchReasonCodes
 {
     public const string Accepted = "ACCEPTED";
     public const string NoFeasibleInsertion = "NO_FEASIBLE_INSERTION";

@@ -17,7 +17,7 @@ public static class SelectionApplier
     /// otherwise exactly one donor and one receiver of the same rider, the donor being the
     /// rider's vehicle. Anything else is a malformed selection.
     /// </summary>
-    internal static (WaitingRiderRelocation? Relocation, RollingCostWitness? Witness)
+    internal static (WaitingRiderRelocation? Relocation, DecisionWitness? Witness)
         SelectedRelocation(OnlineState state, FleetSelection selection)
     {
         var donors = selection.VehiclePlans
@@ -42,7 +42,7 @@ public static class SelectionApplier
         {
             return (
                 null,
-                new RollingCostWitness(
+                new DecisionWitness(
                     DecisionFailureCodes.SelectedCandidateInvalid,
                     "A selected relocation needs exactly one donor (the rider's vehicle) and one " +
                     "receiver of the same waiting rider."));
@@ -53,7 +53,7 @@ public static class SelectionApplier
             null);
     }
 
-    internal static RollingCostWitness? ValidateSelection(
+    internal static DecisionWitness? ValidateSelection(
         OnlineState state,
         FleetSelection selection,
         PhysicalPlanValidator validator)
@@ -77,7 +77,7 @@ public static class SelectionApplier
 
             if (!validation.IsFeasible)
             {
-                return new RollingCostWitness(
+                return new DecisionWitness(
                     DecisionFailureCodes.SelectedCandidateInvalid,
                     validation.Witness!.Message);
             }
@@ -91,7 +91,7 @@ public static class SelectionApplier
     /// without the rider, the receiver with it), then the atomic reassignment, then the new
     /// requests vehicle by vehicle, all in ordinal order.
     /// </summary>
-    private static (RideBoundRun? Run, RollingCostWitness? Witness) ApplyRelocatedSelection(
+    private static (RideBoundRun? Run, DecisionWitness? Witness) ApplyRelocatedSelection(
         RideBoundRun run,
         FleetSelection selection,
         WaitingRiderRelocation relocation)
@@ -237,7 +237,7 @@ public static class SelectionApplier
                     new RequestDecisionAction(
                         request.Id,
                         RequestDecisionOutcome.Accepted,
-                        RollingCostReasonCodes.Accepted,
+                        DispatchReasonCodes.Accepted,
                         selectedPlan.VehicleId,
                         selectedPlan.Candidate.CandidateId));
                 continue;
@@ -249,7 +249,7 @@ public static class SelectionApplier
                     new RequestDecisionAction(
                         request.Id,
                         RequestDecisionOutcome.Deferred,
-                        RollingCostReasonCodes.FleetSelectionConflict));
+                        DispatchReasonCodes.FleetSelectionConflict));
                 continue;
             }
 
@@ -305,13 +305,13 @@ public static class SelectionApplier
 
         return reasonCodes.Length == 1
             ? reasonCodes[0]
-            : RollingCostReasonCodes.NoFeasibleInsertion;
+            : DispatchReasonCodes.NoFeasibleInsertion;
     }
 
     private static DispatchDecisionResult ApplyFailure(
         DomainFailure failure) =>
         DispatchDecisionResult.Failure(
-            new RollingCostWitness(
+            new DecisionWitness(
                 DecisionFailureCodes.DecisionApplyFailed,
                 failure.Message));
 }

@@ -6,12 +6,6 @@ using RideBound.Domain.Requests;
 
 namespace RideBound.Algorithms.Policies;
 
-public enum SolverBackedObjectiveProfile
-{
-    RollingCost,
-    HardVector,
-}
-
 public interface IFleetSelectionValidator
 {
     CandidateSelectionValidationResult Validate(FleetSelection selection);
@@ -26,7 +20,7 @@ public sealed record SolverBackedFleetSelectionResult
 {
     private SolverBackedFleetSelectionResult(
         SolverBackedFleetSelection? selection,
-        RollingCostWitness? witness)
+        DecisionWitness? witness)
     {
         Selection = selection;
         Witness = witness;
@@ -36,13 +30,13 @@ public sealed record SolverBackedFleetSelectionResult
 
     public SolverBackedFleetSelection? Selection { get; }
 
-    public RollingCostWitness? Witness { get; }
+    public DecisionWitness? Witness { get; }
 
     public static SolverBackedFleetSelectionResult Success(
         SolverBackedFleetSelection selection) => new(selection, null);
 
     public static SolverBackedFleetSelectionResult Failure(
-        RollingCostWitness witness) => new(null, witness);
+        DecisionWitness witness) => new(null, witness);
 }
 
 public static class SolverBackedSelectionFailureCodes
@@ -68,26 +62,20 @@ public sealed class SolverBackedFleetSelector
 
     public SolverBackedFleetSelectionResult Select(
         IReadOnlyList<VehicleCandidateSet> candidateSets,
-        SolverBackedObjectiveProfile objectiveProfile,
         DeterministicCandidateSelectionExecutionBudget executionBudget,
         CandidateSelectionPreSolveAccounting preSolveAccounting,
         IFleetSelectionValidator validator,
-        IReadOnlyDictionary<string, HardVectorCandidateAssessment>?
-            hardAssessments = null)
+        IReadOnlyDictionary<string, HardVectorCandidateAssessment>
+            hardAssessments)
     {
         ArgumentNullException.ThrowIfNull(candidateSets);
         ArgumentNullException.ThrowIfNull(executionBudget);
         ArgumentNullException.ThrowIfNull(preSolveAccounting);
         ArgumentNullException.ThrowIfNull(validator);
-
-        if (!Enum.IsDefined(objectiveProfile))
-        {
-            throw new ArgumentOutOfRangeException(nameof(objectiveProfile));
-        }
+        ArgumentNullException.ThrowIfNull(hardAssessments);
 
         var mapping = SelectionModelMapping.Create(
             candidateSets,
-            objectiveProfile,
             hardAssessments);
 
         if (mapping.Witness is not null)
@@ -109,7 +97,7 @@ public sealed class SolverBackedFleetSelector
         {
             var rejection = executed.Diagnostics.ValidationWitnesses.LastOrDefault();
             return SolverBackedFleetSelectionResult.Failure(
-                new RollingCostWitness(
+                new DecisionWitness(
                     SolverBackedSelectionFailureCodes.SolverDidNotProduceSelection,
                     rejection is null
                         ? executed.SolveResult.Message
@@ -152,7 +140,7 @@ public sealed class SolverBackedFleetSelector
         private SelectionModelMapping(
             CandidateSelectionProblem? problem,
             IReadOnlyDictionary<string, InsertionCandidate> candidates,
-            RollingCostWitness? witness)
+            DecisionWitness? witness)
         {
             Problem = problem;
             _candidates = candidates;
@@ -161,12 +149,11 @@ public sealed class SolverBackedFleetSelector
 
         public CandidateSelectionProblem? Problem { get; }
 
-        public RollingCostWitness? Witness { get; }
+        public DecisionWitness? Witness { get; }
 
         public static SelectionModelMapping Create(
             IReadOnlyList<VehicleCandidateSet> candidateSets,
-            SolverBackedObjectiveProfile profile,
-            IReadOnlyDictionary<string, HardVectorCandidateAssessment>?
+            IReadOnlyDictionary<string, HardVectorCandidateAssessment>
                 hardAssessments)
         {
             var orderedSets = candidateSets
@@ -197,15 +184,12 @@ public sealed class SolverBackedFleetSelector
                     "Candidate IDs must be globally unique across the fleet.");
             }
 
-            if (profile is SolverBackedObjectiveProfile.HardVector
-                && (hardAssessments is null
-                    || allCandidates.Any(
-                        candidate => !hardAssessments.ContainsKey(
-                            candidate.CandidateId))))
+            if (allCandidates.Any(
+                    candidate => !hardAssessments.ContainsKey(candidate.CandidateId)))
             {
                 return Failure(
                     candidateMap,
-                    "Every C1/C2 candidate needs a hard-vector assessment.");
+                    "Every candidate needs a hard-vector assessment.");
             }
 
             var objectives = new List<ObjectiveMapping>();
@@ -304,7 +288,7 @@ public sealed class SolverBackedFleetSelector
             catch (OverflowException)
             {
                 return MappedSelectionResult.Failure(
-                    new RollingCostWitness(
+                    new DecisionWitness(
                         SolverBackedSelectionFailureCodes.ModelMappingFailed,
                         "Mapped fleet selection exceeded the canonical integer range."));
             }
@@ -325,7 +309,7 @@ public sealed class SolverBackedFleetSelector
             new(
                 null,
                 candidates,
-                new RollingCostWitness(
+                new DecisionWitness(
                     SolverBackedSelectionFailureCodes.ModelMappingFailed,
                     message));
 
@@ -336,12 +320,12 @@ public sealed class SolverBackedFleetSelector
 
     private sealed record MappedSelectionResult(
         FleetSelection? Selection,
-        RollingCostWitness? Witness)
+        DecisionWitness? Witness)
     {
         public static MappedSelectionResult Success(FleetSelection selection) =>
             new(selection, null);
 
-        public static MappedSelectionResult Failure(RollingCostWitness witness) =>
+        public static MappedSelectionResult Failure(DecisionWitness witness) =>
             new(null, witness);
     }
 }

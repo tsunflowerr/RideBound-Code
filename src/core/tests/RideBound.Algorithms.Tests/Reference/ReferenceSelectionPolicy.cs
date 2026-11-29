@@ -41,7 +41,7 @@ public sealed class ReferenceSelectionPolicy
         if (!generated.IsSuccess)
         {
             return DispatchDecisionResult.Failure(
-                new RollingCostWitness(
+                new DecisionWitness(
                     DecisionFailureCodes.CandidateGenerationFailed,
                     generated.Witness!.Message));
         }
