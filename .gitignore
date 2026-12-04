@@ -1,0 +1,20 @@
+# Folders and files that the commands in README.md create in the repository root
+/FleetPy/
+/demo/
+/runner/
+/rb-data/
+/tlc/
+/panel-f14/
+/panel-f16/
+/fixtures60/
+/fixtures81/
+/network/
+/results/
+/runs/
+/logs/
+/f14.txt
+/f16.txt
+/rest60.txt
+/riders.tsv
+/sequences.tsv
+/predictions.tsv

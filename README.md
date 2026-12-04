@@ -21,7 +21,8 @@ references/        bài báo và tài liệu được trích dẫn (README.md li
 src/
   core/            C# .NET 10: Runner (máy chủ giao thức NDJSON) và bộ điều phối: sinh phương án, cổng cam kết,
                    chọn phương án bằng CP-SAT, Shadow, dự báo; configs/final: cấu hình các lượt chạy cuối; tests/
-  adapter/         Python 3.10 + FleetPy 1.0.2: chạy một lượt hoặc cả đợt, chuyển ô thành fixture, đọc bảng từng khách
+  adapter/         Python 3.10 + FleetPy 1.0.2: chạy một lượt hoặc cả đợt, chuyển ô thành fixture, đọc bảng từng khách;
+                   check_main_results.js (Node) tính số liệu của chương trình chính từ bảng từng khách
   fastsim/         Node 20 (+ Python 3 để dựng bảng): mô phỏng nhanh; data/ = tham số đã đóng băng;
                    sample/ = hai ô mẫu và lệnh kiểm nhanh (src/fastsim/README.md)
   datagen/         Node 20 + DuckDB: sinh các ô từ dữ liệu TLC, tải mạng đường, xuất mạng cho Shadow; sha256 để kiểm
@@ -217,7 +218,7 @@ Dựng bảng từ thư mục kết quả vừa chạy (`RB_RESULTS` vẫn đặ
 | Bảng trong báo cáo | Lệnh | Ghi chú |
 |---|---|---|
 | 5.4, 5.5, 5.6, 5.11; Hình 5.3; quy mô đội xe | `python aggregate.py` rồi `python gen_tables.py`; `python shadow_scope.py` | Tên khối trong `gen_tables.py` là số bảng cũ: "Bảng 5.5" = 5.4, "Bảng 5.6" = 5.5 và 5.6 (cột G2+Shadow), "Ngân sách" = Hình 5.3, "Bảng 5.12" = quy mô đội xe, "Bảng 5.13" = 5.11 |
-| Hình 5.2 | `python make_figs.py` (cần matplotlib) | ghi vào `RB_FIGURES` hoặc `src/fastsim/results/figures` |
+| Hình 5.2, 5.3 | `python make_figs.py` (cần matplotlib; đọc `aggregate.json`) | ghi vào `RB_FIGURES` hoặc `src/fastsim/results/figures` |
 | 5.7 | `node ../sync-rerun/table57.js $RB_RESULTS/nce-oce60` | |
 | 5.8, 5.9, 5.10 | `PYTHONHASHSEED=0 python eta_analysis.py` rồi `python gen_eta_tables.py` | `eta_analysis.py` đọc `$RB_RESULTS/eta30`, in các mức và ghi `eta_analysis.json`; `gen_eta_tables.py` in các hiệu kèm khoảng tin cậy 95 %. Tên khối là số bảng cũ: "5.4: bang muc" = 5.8, "hieu du bao - hieu chinh deu" = 5.9, "5.6: phan ra" = 5.10. Khối "5.5" (= Bảng 5.3, chương trình chính) chỉ in khi có `full_common.json` |
 
@@ -259,12 +260,16 @@ python -B src/adapter/run_campaign.py --panel f16 --data $P16 --out runs --logs 
 python -B src/adapter/riders.py --root runs --out riders.tsv --sequences sequences.tsv
 cat $P14/predictions/fullsys-f14-predictions.tsv <(tail -n +2 $P16/predictions/fullsys-f16-predictions.tsv) > predictions.tsv
 node src/fastsim/sample/compare_riders.js riders.tsv predictions.tsv
+# 6. Số liệu của chương trình chính (Bảng 5.2–5.3, Hình 5.1; mục 5.3, 5.4, 5.5.2, 5.7.2, 5.8.4), so với khóa luận
+node src/adapter/check_main_results.js riders.tsv sequences.tsv --pred predictions.tsv
 ```
 
 - `--workers` = min(số nhân CPU, (RAM tính bằng GB − 4) // 7). Chạy lại thì bỏ qua các lượt đã xong.
 - `riders.py` ghi bảng từng khách (giờ đặt, giờ báo đầu, giờ đến, phục vụ, tổng thay đổi do điều phối, …) và chuỗi
-  giờ trả đã công bố; Bảng 5.2–5.3 tính từ hai bảng này theo quy tắc ở mục 5.1 của báo cáo (gộp theo ngày, hiệu ghép cặp,
-  khoảng tin cậy 95 % theo phân phối t). `compare_riders.js` cho phép so của mục 5.2.
+  giờ trả đã công bố. `compare_riders.js` cho phép so của mục 5.2.
+- `check_main_results.js` tính các số của chương trình chính từ hai bảng đó theo quy tắc ở mục 5.1.3 của báo cáo (gộp
+  theo ngày, hiệu ghép cặp, khoảng tin cậy 95 % theo phân phối t), in từng dòng `OK`/`KHÁC` kèm số trong khóa luận và số
+  tính lại; dòng cuối phải có `KHÁC 0`. Sai số theo thời gian chỉ được so khi thêm `--full-common full_common.json` (mục 5).
 - Dự đoán của mô phỏng nhanh được khóa bằng SHA-256 trước lượt chạy chương trình chính đầu tiên.
 
 ---
@@ -287,11 +292,15 @@ node src/fastsim/sample/compare_riders.js riders.tsv predictions.tsv
 ## 5. Giới hạn
 
 - Chạy lại 360 lượt của chương trình chính cần máy mạnh và nhiều ngày; mục 2.2 chạy một lượt và so với mô phỏng nhanh.
-- Repo không có script tính sẵn Bảng 5.2–5.3 từ bảng từng khách của 360 lượt; quy tắc tính nằm ở mục 5.1 của báo cáo.
-  `src/fastsim/adapter60/full_common.py` tính các số của Bảng 5.3 và các mức sáng/chiều ở mục 5.3.3 (gộp theo khách,
-  khóa `pooled_win` của `full_common.json`) từ tệp bằng chứng của các lượt chạy cuối
-  (`publication-projection-f14/f16.jsonl.gz`, biến `RB_EVIDENCE`); các tệp này không đi kèm repo. Chạy
-  `PYTHONHASHSEED=0 python full_common.py` để `full_common.json` giống từng byte giữa các lần chạy (tệp này cũng cộng số thực
-  theo thứ tự duyệt một `set`).
+- Sai số theo thời gian (Bảng 5.3, mục 5.3.3) cần thời điểm công bố của từng giờ báo, không có trong bảng từng khách.
+  `src/fastsim/adapter60/full_common.py` tính chỉ số này (gộp theo khách; mức sáng/chiều ở khóa `pooled_win` của
+  `full_common.json`) từ tệp bằng chứng của các lượt chạy cuối (`publication-projection-f14/f16.jsonl.gz`, biến
+  `RB_EVIDENCE`); các tệp này không đi kèm repo. Chạy `PYTHONHASHSEED=0 python full_common.py` để `full_common.json` giống
+  từng byte giữa các lần chạy (tệp này cũng cộng số thực theo thứ tự duyệt một `set`).
+- Mục 5.2 còn so toàn bộ chuỗi thông báo (301/360 lượt khớp). `src/fastsim/fullsys/emulate_sequences*.js` ghi chuỗi dự
+  đoán và `riders.py --sequences` ghi chuỗi thật, nhưng script so hai chuỗi không nằm trong repo.
 - Ngưỡng Shadow được dùng ở dạng đã đóng băng; phép hiệu chuẩn 55 ngày không nằm trong repo.
+- Hệ số giao thông theo khoảng 15 phút (mục 4.4.1, median polish trên chuyến taxi vàng TLC) được dùng ở dạng đã dựng:
+  `src/datagen/data/factors.json.gz` cho các ô, `src/fastsim/data/wf7/c-forecast/results/accuracy-index-2019.json` và
+  `src/fastsim/data/wf21/n7/cidx/results/index-causal-pertarget.json` cho dự báo; mã dựng không nằm trong repo.
 - Bước DuckDB của mục 3.1 đọc dữ liệu TLC trực tiếp từ trang của TLC; nếu TLC đổi đường dẫn, cần sửa biến `source`.

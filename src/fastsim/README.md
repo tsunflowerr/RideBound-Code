@@ -20,15 +20,17 @@ kèm repo; không sinh dự đoán hay bảng nào), cùng `engine17.js`, `scena
 `normalizer_emul.js` của `wf20/runner/` và `RUN_OVERRIDES` của `wf20/scripts/shlib.js` mà chỉ chế độ đó dùng; các bộ
 chạy lấy `parseArm` từ engine trong `engines/`, có mã giống hệt; kết quả không đổi. Chú thích trong
 `adapter60/emulate_adapter*.js` và `fullsys/emulate_fullsys*.js` còn trích `shcore.runTask`, `shcore.js:<dòng>` và
-`scenario.js`: các trích dẫn đó ứng với bản `ab697fe`, trước khi gỡ.
+`scenario.js`: các trích dẫn đó ứng với bản `ab697fe`, trước khi gỡ. Cuối cùng, đã gỡ các script kiểm nội bộ mà khóa luận
+không dùng: `adapter60/check_gates.py`, `check_eta_gates.py`, `check_fleet62.py` và `sync-rerun/compare_sig.js`,
+`repro_spotcheck.sh`; không script nào khác gọi tới chúng.
 
 | Thư mục | Nội dung |
 |---|---|
 | `engines/` | `engine_wf15_clint.js`: engine; khi có dự báo, mỗi chặng được làm tròn về mili giây nguyên như RideBound. `engine_wf15_clint_pp.js`: thêm hai tùy chọn tắt mặc định, phạt đổi xe (`g2PenaltyMs`) và hệ số đều (`flatRatio`) |
-| `adapter60/` | Bộ chạy (`emulate_adapter.js`; `_pp` cho phạt đổi xe và hệ số đều; `_eta` thêm sai số giờ báo từng khách), script chạy từng họ (`run_shards*.sh`), danh sách ô (`cells-*.txt`), hiệu chỉnh đều (`calib_pad.py`, `flat_iter*.json`, `calib-result.json`), dựng bảng (`aggregate.py`, `gen_tables.py`, `shadow_scope.py`, `eta_analysis.py`, `make_figs.py`), chuyển ô 81 xe (`convert_via_full_v2_nveh81.py`) |
+| `adapter60/` | Bộ chạy (`emulate_adapter.js`; `_pp` cho phạt đổi xe và hệ số đều; `_eta` thêm sai số giờ báo từng khách), script chạy từng họ (`run_shards*.sh`), danh sách ô (`cells-*.txt`; `make_cells.py` lập `cells-60*.txt` từ `nhom-ngay.json`), hiệu chỉnh đều (`calib_pad.py`, `flat_iter*.json`, `calib-result.json`), dựng bảng (`aggregate.py`, `gen_tables.py`, `shadow_scope.py`, `eta_analysis.py`, `make_figs.py`), chuyển ô 81 xe (`convert_via_full_v2_nveh81.py`) |
 | `fullsys/` | Cho chương trình chính: `emulate_fullsys.js` (F14) và `emulate_fullsys_f16.js` ghi dự đoán từng khách và `predictions/shadow-inputs/<ô>.json`; `emulate_forecast_gate.js` ghi hồ sơ cổng dự báo; `emulate_sequences*.js` ghi chuỗi giờ trả dự đoán |
 | `wf20/`, `wf5/`, `wf15emu/` | Các module mà engine và bộ chạy gọi tới: chấm điểm Shadow (`sscore.js`), cường độ nhu cầu (`lambda.js`), dự báo (`forecast.js`), chỉ số (`metrics_sh.js`), mạng đường, đọc fixture |
-| `sync-rerun/` | Bảng 5.7 (`table57.js`), so chữ ký hai lần chạy (`compare_sig.js`), chạy lại mỗi họ một ô (`repro_spotcheck.sh`) |
+| `sync-rerun/` | Bảng 5.7 (`table57.js`) |
 | `data/` | Tham số đã đóng băng, chép vào data root: ngưỡng Shadow `wf15/frozen/shadow-params.json` (sha256 `62ae26a6…`), prior giờ trước, chỉ số dự báo (toàn tháng và tháng trước), quy tắc hiệu chỉnh θ, danh sách tập ngày |
 | `sample/` | Hai ô mẫu (`wf14/`: file yêu cầu, ma trận thời gian đi, provenance), `kiem_nhanh.sh`, chữ ký mong đợi (`expected.tsv`), `check_sample.js`, `compare_riders.js` (so từng khách giữa RideBound và mô phỏng nhanh) |
 
@@ -41,8 +43,7 @@ chạy lấy `parseArm` từ engine trong `engines/`, có mã giống hệt; k�
 | `RB_FLEET81_ROOT` | Thư mục fixture 81 xe (khảo sát quy mô đội xe) |
 | `RB_RESULTS` | Thư mục kết quả: script chạy ghi vào đây (không ghi đè), script dựng bảng đọc từ đây |
 | `RB_FIGURES` | Nơi `make_figs.py` ghi hình (mặc định `src/fastsim/results/figures`) |
-| `RB_STORE` | Thư mục kết quả để `repro_spotcheck.sh` so |
-| `RB_EVIDENCE`, `RB_RESEARCH` | Chỉ cho `full_common.py` và `check_gates.py`: các tệp của lượt chạy cuối, không đi kèm repo |
+| `RB_EVIDENCE` | Chỉ cho `full_common.py`: tệp bằng chứng của các lượt chạy cuối, không đi kèm repo |
 
 ## Cấu hình (tên nhánh)
 
