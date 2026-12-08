@@ -1,10 +1,8 @@
-// wf15 (SPEC 2.3, 4.2, 4.8 notes): the FULL FleetPy Manhattan network for the Elmi et al. (2026) shareability score.
-//   D        Uint16Array N*N, free-flow seconds (row-major from -> to), from wf5/ds-nyc-via/scripts/network.js (read-only)
-//   DT       transpose of D (column reads D[n][b] become row reads DT[b][n])
-//   csrStart/csrTo/csrW  out-edges of the edge list (integer travel_time seconds) for shortest-path reconstruction
-//   zoneIdx  node -> zone index (0..nZones-1, zones = TLC taxi zone ids sorted ascending), zoneSize, zoneIds
-// build() runs once in the main thread and places every array in a SharedArrayBuffer; attach() adds the zone-id map and
-// the shortest-path cache. Pure data, no side effects besides reading the network files.
+// MẠNG MANHATTAN ĐẦY ĐỦ (FleetPy) CHO ĐIỂM CHIA SẺ (Elmi và cộng sự 2026).
+// Lấy từ wf5/network.js (chỉ đọc): D = thời gian đi thông thoáng giữa mọi cặp nút (giây, N x N uint16, hàng = nút đi),
+// DT = chuyển vị của D, các cạnh dạng CSR (csrStart, csrTo, csrW) để dựng lại đường đi ngắn nhất, vùng taxi của nút
+// (zoneIdx, zoneSize, zoneIds). build() chạy một lần ở luồng chính và đặt mọi mảng vào SharedArrayBuffer; attach() thêm
+// bản đồ mã vùng và cache đường đi ngắn nhất cho từng luồng. Chỉ đọc file mạng, không có tác dụng phụ khác.
 'use strict';
 const path = require('path');
 

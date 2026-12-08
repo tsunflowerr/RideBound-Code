@@ -1,6 +1,6 @@
-// Where the fast simulator of the thesis (Chapter 5) finds its data. The thesis-time scripts named fixed folders of the
-// machine that ran them; in this copy those folder names are the only change, and they all come from here.
-// RB_DATA: the data root (layout in src/fastsim/README.md: wf5/, wf6/, wf7/, wf14/, wf15/, wf17/, wf20/, wf21/).
+// ĐƯỜNG DẪN DỮ LIỆU CỦA BỘ MÔ PHỎNG NHANH.
+// Mọi script của src/fastsim lấy thư mục dữ liệu gốc từ đây: DATA = biến môi trường RB_DATA (bắt buộc phải đặt, đổi \
+// thành /). Cấu trúc thư mục dữ liệu xem src/fastsim/README.md.
 'use strict';
 const path = require('path');
 if (!process.env.RB_DATA) throw new Error('RB_DATA is not set: the data root of the fast simulator (see src/fastsim/README.md)');

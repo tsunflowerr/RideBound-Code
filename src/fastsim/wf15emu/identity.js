@@ -1,6 +1,7 @@
-// Exact emulation of the identifiers RideBound uses for its final tie-break (candidate-id-rank levels):
-//   adapter ids (mapping.py:20-77: "<ns>-" + sha256(typed frame)), travel snapshot hash (mapping.py:303-333),
-//   generated stop ids and candidate ids (CandidateIdentity.cs:41-87, 89-104, 164-237).
+// TẠO MÃ ĐỊNH DANH GIỐNG HỆT RIDEBOUND C#, để khi hai phương án hòa nhau thì mô phỏng nhanh chọn đúng cái mà C# chọn
+// (hòa thì xét thứ hạng mã phương án).
+// Gồm: mã xe và mã nút kiểu adapter ("<ns>-" + sha256 của chuỗi có đóng khung kiểu, như mapping.py), mã ảnh chụp thời
+// gian đi (snapshotHash), mã điểm dừng (stopId) và mã phương án (candidateId, như CandidateIdentity.cs).
 'use strict';
 const crypto = require('crypto');
 
@@ -44,8 +45,6 @@ function msFromSecondsFloat(x) {
   return n;
 }
 
-// Snapshot travel time of an arc: FleetPy edge tt = float(ms/1000) * factor (preflight_world.py:154-157),
-// reported through seconds_to_milliseconds.
 function snapshotMs(ms, factor) {
   if (ms === 0) return 0;
   return msFromSecondsFloat((ms / 1000) * factor);

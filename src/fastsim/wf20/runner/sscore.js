@@ -1,31 +1,23 @@
-// wf15 (SPEC section 4): Elmi, Moylan, Alonso-Mora & Fielbaum (2026) time-integrated shareability score of a rider at the
-// rider's first promise, on the FULL FleetPy Manhattan network. Pure and passive: reads the context built by the engine
-// (vehicle start, route stops with projected times and headrooms), never writes engine state.
-//
-//   main nodes   vehicle start + route stops, consecutive coincident stops merged (D11)
-//   current arc  if the vehicle is mid-arc (ctx.arc = { from, pm }), M[0] is the arc end; the part of the arc still ahead
-//                (free-flow fraction > pm/1000 of the reconstructed path from -> M[0]) is "section 0", integrated node by node
-//                like every later section (paper p11-12: all main and intermediate nodes from the vehicle's position; D9)
-//   sections     k = 1..kK (only those ending at or before the target's drop main node kK, D10)
-//   headroom     H[k] = min_{q >= first stop of M[k]} h_q (suffix minimum; C_v(s_i) of Eq. 3-4)
-//   shadow       N_DO = union over remaining sections of {n : g*(D[a][n] + D[n][b] - D[a][b]) <= H}            (Eq. 4)
-//                N_PU = first two remaining sections only (footnote 9), with W = L1 + L3 <= Omega_p            (Eq. 3)
-//   instant      S(t) = c_v * ( sum_z lambdaO_z |N_PU in z| / |N_z| + sum_z lambdaD_z |N_DO in z| / |N_z| )      (Eq. 9)
-//   integration  S_r = sum over main and intermediate node instants of S(t_n) * (t_n - t_{n-1}) / 1000          (Eq. 11)
-//                instants up to and including M[kP] -> S^w, later -> S^d
-//
-// Two implementations with the same definition:
-//   makeScorer     production: per-zone integer node counts (Eq. 9 as written), integer free-flow thresholds equivalent to
-//                  the float tests, and per-instant iteration restricted to the section ellipse R_k (exact: for x on a
-//                  shortest a->b path, dev(x,b,n) <= H implies dev(a,b,n) <= H by the triangle inequality of the exact
-//                  integer APSP). Floating-point sums differ from the reference only by summation order.
-//   makeRefScorer  literal transcription of the SPEC 4.8 pseudo-code (node weights, one O(N) pass per instant); test oracle.
+// ĐIỂM CHIA SẺ (SHAREABILITY SCORE) CỦA MỘT KHÁCH TẠI LÚC ĐƯỢC HỨA GIỜ LẦN ĐẦU, theo Elmi, Moylan, Alonso-Mora &
+// Fielbaum (2026), trên mạng Manhattan đầy đủ.
+// Chỉ đọc, không ghi vào trạng thái của engine: nhận ngữ cảnh (vị trí xe, các điểm dừng kèm giờ dự kiến và độ dư h) rồi
+// trả điểm S. Cách tính:
+// - các nút chính = vị trí xe + các điểm dừng (gộp các điểm trùng nhau); nếu xe đang chạy giữa hai nút thì phần cạnh
+// còn lại là "đoạn 0", cũng được tích phân từng nút như các đoạn sau.
+// - mỗi đoạn lộ trình có độ dư H = nhỏ nhất của h từ điểm dừng đó trở đi.
+// - N_PU / N_DO = các nút mà xe có thể ghé để đón / trả thêm một khách mà việc đi vòng vẫn nằm trong độ dư H.
+// - điểm tức thời S(t) = tổng theo vùng của (lambda của vùng x số nút của vùng nằm trong N_PU hoặc N_DO / số nút của
+// vùng); xe đã đầy chỗ thì S(t) = 0.
+// - điểm của khách = cộng S(t) x độ dài khoảng giữa hai thời điểm liên tiếp (các nút chính và nút trung gian); phần
+// tính đến điểm đón của khách là Sw, phần sau đó là Sd.
+// File này chứa cả hai bản cùng định nghĩa: makeScorer (bản nhanh: đếm nút theo vùng bằng số nguyên, chỉ duyệt hình
+// ellipse của đoạn) và makeRefScorer (chép nguyên giả mã SPEC 4.8, dùng để kiểm). Cũng xuất pathOf, dMaxMul, dMaxAdd,
+// IV_MS.
 'use strict';
 
 const PICK = 0;
 const IV_MS = 600000;
 
-// largest integer d with fl(g*d) <= H (fl(g*d) is non-decreasing in d for g > 0); -1 if none; Infinity if H = +Infinity
 function dMaxMul(g, H) {
   if (H === Infinity) return Infinity;
   if (!(H >= 0)) return -1;
@@ -45,8 +37,6 @@ function dMaxAdd(g, rem, OM) {
   return d;
 }
 
-// one shortest free-flow path a -> b on the edge list: greedy step to the out-neighbour u with w(cur,u) + D[u][b] == D[cur][b],
-// smallest u on ties (SPEC 4.7). Exact for integer weights and the closed integer APSP. Cached per thread (LRU, cap 50 000).
 function pathOf(NET, a, b) {
   const { N, D, csrStart, csrTo, csrW } = NET;
   const key = a * N + b;
@@ -117,9 +107,6 @@ function checkTimes(ctx, Ma, Md, kK) {
   for (let k = 1; k <= kK; k++) if (!(Ma[k] >= Md[k - 1]) || !(Md[k] >= Ma[k])) throw new Error('sscore: main-node times decrease'); // T7
 }
 
-// ------------------------------------------------------------------------------------------------ production scorer
-// cell = { kappa, factors, globalOf (local -> global node), omegaP, strideMs, lam (lambda.js), mode: 'causal'|'oracle',
-//          onInstant (optional test hook) }
 function makeScorer(NET, cell) {
   const { N, D, DT, zoneIdx, nZones } = NET;
   const G = cell.globalOf, OM = cell.omegaP, stride = cell.strideMs || 0, lam = cell.lam;
@@ -157,8 +144,6 @@ function makeScorer(NET, cell) {
       lists[k] = tmp.slice(0, c);
       stats.maskNodes += c; stats.sections++;
     }
-    // section 0 = remaining part of the current arc (vehicle mid-arc): ellipse of the whole arc a0 -> M[0] (exact superset
-    // of every sigma1 = (x -> M[0]) for x on the reconstructed shortest path a0 -> M[0], as for the full sections)
     const arc = ctx.arc || null;
     let a0 = -1;
     if (arc) {
@@ -172,7 +157,6 @@ function makeScorer(NET, cell) {
       lists[0] = tmp.slice(0, c);
       stats.maskNodes += c; stats.sections++;
     }
-    // maxSec[n] = largest section containing n (n in U[k+1] <=> maxSec[n] >= k+1); per-zone counts of the suffix unions U[k]
     for (let k = 1; k <= kK; k++) { const L = lists[k]; for (let i = 0; i < L.length; i++) maxSec[L[i]] = k; }
     const cntU = new Array(kK + 2);
     cntU[kK + 1] = new Int32Array(nZones);
@@ -201,8 +185,6 @@ function makeScorer(NET, cell) {
       cDO.set(cntU[k + 1]);
       return zsum(w.O, cPU) + zsum(w.D, cDO);
     };
-    // vehicle at intermediate node x of section k: sigma1 = (x -> M[k]) with H[k], sigma2 = section k+1
-    // (k = 0: x on the rest of the current arc, sigma1 = (x -> M[0]) with H[0], sigma2 = section 1)
     const atInter = (k, x, t, w) => {
       if (load[k] >= cap) { if (onInstant) cPU.fill(0), cDO.fill(0); return 0; }
       const b = Mn[k], rowX = x * N, rowB = b * N, dxb = D[rowX + b], dm = dMaxK[k];
@@ -268,7 +250,6 @@ function makeScorer(NET, cell) {
   return { score, stats };
 }
 
-// ------------------------------------------------------------------------------------------------ reference (SPEC 4.8)
 function makeRefScorer(NET, cell) {
   const { N, D, DT, zoneIdx } = NET;
   const G = cell.globalOf, OM = cell.omegaP, lam = cell.lam;

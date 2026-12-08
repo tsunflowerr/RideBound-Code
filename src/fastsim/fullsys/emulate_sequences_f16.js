@@ -1,14 +1,11 @@
-// F16 COPY (2026-11-05) of emulate_sequences.js, made by make_f16_scripts.py with counted exact replacements only: the cell
-// directory (wf17 F16 cells, 292/292 sha256 = expected/wf17-f16-cells.sha256), the panel (F16) and, in
-// emulate_fullsys, the lambda prior file (the F16 prior of wf20/fullsys/RUNBOOK.sh: work/prior_F16/prior_prevhour.csv).
-// ADR-089 GĐ4/GĐ6, added 2026-11-04 after the owner's question: the headline metric of the report is the promise reversal
-// (visRev60, riders whose shown drop ETA moved up then down or down then up, each move >= 60 s) together with TV5. Both are
-// functions of each served rider's published drop-ETA sequence only (metrics_sh.js:47-60), which the sealed rider TSV
-// (FULLSYS-F14-PREDICTIONS.sha256) does not hold. This script simulates the same 168 cell-arms again with the sealed
-// emulate_fullsys.js (unchanged; only its exports are used): every sealed rider field must come out equal (determinism
-// check), and per rider it writes the published drop-ETA sequence (p0, then p of every revision; consecutive repeats
-// dropped), rev60 = metrics_sh.hasReversal(r.zs, 60000) and tv5 (metrics_sh.js:58-59). Sealed before any RideBound job.
-// Usage: node emulate_sequences.js <data root> <sealed predictions.tsv> <out.tsv>
+// BẢN emulate_sequences.js CHO BẢNG F16 (sinh bằng make_f16_scripts.py, chỉ thay thế có đếm số lần): dùng
+// emulate_fullsys_f16.js, các ô và bảng F16.
+// GHI CHUỖI GIỜ TRẢ ĐÃ BÁO CỦA TỪNG KHÁCH (để tính visRev60 và TV5, hai chỉ số chính của báo cáo). Hai chỉ số này chỉ
+// phụ thuộc chuỗi giờ trả đã báo của từng khách đã phục vụ, mà file dự đoán đã đóng dấu không lưu. Script chạy lại các
+// cell-arm bằng emulate_fullsys_f16.js (không sửa, chỉ dùng phần xuất ra): mọi trường đã đóng dấu phải ra bằng nhau
+// (kiểm tra tính xác định), rồi ghi cho từng khách chuỗi giờ trả đã báo (p0, rồi p của mỗi lần đổi giờ; bỏ lặp liên
+// tiếp), rev60 và tv5.
+// Chạy: node emulate_sequences_f16.js <data root> <predictions.tsv đã đóng dấu> <out.tsv>
 'use strict';
 const fs = require('fs');
 const path = require('path');

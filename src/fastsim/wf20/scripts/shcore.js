@@ -1,7 +1,9 @@
-// wf20/fullsys COPY of wf17/r1-identity-fence-pad/code/scripts/shcore.js (label wf20-fullsys-exploratory-post-audit).
-// wf17 COPY (r1-identity-fence-pad) of wf15/scripts/shcore.js.
-// wf15 worker-side core. Builds the cell's shareability-score context
-// (full-network scale kappa*f_b, local->global node map, causal/oracle lambda tables).
+// LÕI PHÍA LUỒNG LÀM VIỆC CỦA ĐIỂM CHIA SẺ: đọc một ô và dựng "ngữ cảnh chấm điểm" của ô đó.
+// - readCell(file, truncateMs): đọc file kịch bản của ô và file nguồn gốc (provenance); có thể cắt các yêu cầu đến sau
+// truncateMs.
+// - makeCellCtx(rc, NET, task, mode): dựng kappa (hệ số kẹt xe đầu cửa sổ), hồ sơ hệ số theo khung giờ, ánh xạ nút cục
+// bộ -> nút của mạng đầy đủ, và bảng lambda (chế độ causal hoặc oracle) từ chính luồng yêu cầu của ô cộng với prior của
+// giờ liền trước.
 'use strict';
 const fs = require('fs'), path = require('path');
 const SS = require('../runner/sscore.js');

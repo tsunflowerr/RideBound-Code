@@ -1,22 +1,14 @@
-// Exports what the C# shareability scorer (src/core, RideBound.Algorithms.Shareability) is checked against:
-//   toy        a golden file of shareability scores on small random networks, scored by this emulator's sscore.js
-//              (makeScorer) and lambda.js. The C# test ShareabilityScorerGoldenTests reads it.
-//   manhattan  the FleetPy Manhattan network in the form the C# Runner reads for the Shadow arms: <networkOutDir>/D.u16
-//              (the all-pairs table, N*N uint16) and network.json (N, nZones, csrStart, csrTo, csrW, zoneIdx); a WP4
-//              config names their sha256 as distancesSha256 and graphSha256.
-//
-// The cells of one golden share one network and one demand table, like the riders of one emulator cell. Contexts are
-// random but valid (non-decreasing main-node times, target pickup before drop, arc start != arc end); a context the
-// scorer refuses is skipped and counted. Every case is scored again by the reference scorer (ref_scorer.js),
-// which must find the same instants; the largest relative difference of the two scores is reported as refMaxRel.
-// The golden names the sha256 of the files that produced it ("sources"). Deterministic: xorshift32 seeded from the
-// command line. Existing output files are never overwritten.
-//
-// Usage: node export_network.js toy <out.json> <cells> <casesPerCell> <seed>
-//        node export_network.js manhattan <networkOutDir> <data root>
-//   <data root>  the data root, RB_DATA of src/fastsim (network.js reads the network files there)
-// The C# toy golden is "toy <out.json> 24 10 20261103": its bytes from "cells" on are reproduced exactly (the committed
-// file carries the generator name and source hashes of the earlier copies of these files).
+// XUẤT DỮ LIỆU ĐỂ KIỂM TRA BỘ CHẤM ĐIỂM CHIA SẺ (Shareability) CỦA C# SO VỚI BẢN JS.
+// Hai chế độ:
+// - toy: tạo file "golden" gồm nhiều ca chấm điểm chia sẻ trên các mạng đường nhỏ ngẫu nhiên (chấm bằng sscore.js +
+// lambda.js, mỗi ca được chấm lại bằng ref_scorer.js để đối chiếu, báo sai khác tương đối lớn nhất refMaxRel). Test C#
+// ShareabilityScorerGoldenTests đọc file này.
+// - manhattan: ghi mạng Manhattan của FleetPy theo dạng Runner C# đọc cho nhánh Shadow: D.u16 (bảng thời gian đi giữa
+// mọi cặp nút) và network.json (đồ thị, vùng taxi). Cấu hình WP4 ghi sha256 của hai file này (distancesSha256,
+// graphSha256).
+// Kết quả xác định: ngẫu nhiên xorshift32 theo hạt giống ở dòng lệnh; không bao giờ ghi đè file đã có.
+// Chạy: node export_network.js toy <out.json> <cells> <casesPerCell> <seed>
+//            node export_network.js manhattan <networkOutDir> <data root>
 'use strict';
 const fs = require('fs');
 const path = require('path');

@@ -1,33 +1,9 @@
-// 2026-11-08 A5 copy of engine_wf15_clint.js with exactly two lines ported from the company engine17 (PAD flatRatio, G2 penalty);
-// both knobs unset = engine_wf15_clint.js unchanged.
-// ADR-089 GD4 (2026-11-03): copy of emulator-wf15/engine.js (sha256 908a29619f55a134f9ed5a0d35d4be1d3c502f07de78dc6fc704963690e7496f)
-// with ONE change for the adapter-mode closed-loop forecast: legF rounds each projected leg arrival to an integer ms
-// (Math.round, ties toward +inf; times are non-negative), because RideBound keeps SimTime in integer ms. Without a forecast
-// legF is unused and the engine is the original. require of identity.js made absolute.
-// Generalized screening engine derived from the exact RideBound cost-first emulator (wf4/sim/sim.js).
-//
-// DEFAULT = exact RideBound Runner v3 semantics (insertion-only generator, exact final-confirmation pickup-ETA locks,
-// cost-first hard-vector selection, candidate-id-rank tie-break, 100-candidate pool retention). With every option at its
-// default the engine reproduces wf4/sim/sim.js decision for decision (calibrate.js checks 4083/4083 archived riders).
-//
-// Prepared scenario interface P (fixtures.js for the RideBound fixtures, scenario.js for the generic format v1):
-//   N, T0 (Float64Array N*N base travel ms), binMs, physFactor(bin, fromNode) (physical speed factor, FIFO across bins),
-//   snapOf(bin) -> Float64Array N*N (Runner view: snapshot of the bin containing now, held flat),
-//   snapHash(bin) (identity of the snapshot, enters candidate ids), reqs (sorted by arrival, protocol id; each with
-//   stopP/stopD {r, kind, node, code, sid, body}), fleet [{id, node, capacity}], vehIdStr[], dwell, drainTimerMs, clockGuardMs.
-//
-// Options (opts):
-//   arm        trajectory arm {name, B (ms), rho} ; names U RC PS DLHZ DLS NC OC RR FZ (FZ = RC with B = 0)
-//   shadowArms state-matched counterfactual arms evaluated on the same candidate set at every decision
-//   pairs      [[keyA, keyB], ...] arm keys (trajectory key or shadow keys) for the discrimination counters
-//   reopt      { g1: cap (0 = off), dr: cap (0 = off), g2: cap (0 = off), g2Targets: max target vehicles (Infinity),
-//                rootPairs: true (re-optimization roots are full alternative roots: single AND pair insertions, as B4) }
-//   lock       'exact' (RideBound) | 'ratchetFloor' (pickup in [min(v, e), e], v = published pickup ETA) | 'ratchet' (<= e) | 'none'
-//   poolCap    per-vehicle candidate pool cap incl. no-op (RideBound 100); re-optimization modes default to Infinity
-//   tieMode    'id' (RideBound candidate-id rank) | 'index'
-//   reoptTie   'prefer-keep' (default: among exactly tied plans prefer fewer re-optimization moves, then id rank) | 'id'
-//   wallBudgetMs optional wall-clock budget for one run (default none). When exceeded the run throws an Error with
-//              code 'WALL_BUDGET' (a truncated run is never returned as if complete). Only read when set, so exact mode is unaffected.
+// BẢN SAO CỦA engine_wf15_clint.js, CHỈ THÊM HAI DÒNG LẤY TỪ ENGINE17 (wf17 / wf21).
+// - opts.forecast.flatRatio (PAD): nếu đặt thì mọi khung giờ sau khung giờ hiện tại dùng đúng tỷ lệ phẳng này thay cho
+// hồ sơ dự báo.
+// - opts.reopt.g2PenaltyMs: cộng một khoản phạt (ms) vào chi phí của mỗi kế hoạch có chuyển khách G2.
+// Không đặt hai tùy chọn này thì engine chạy y như engine_wf15_clint.js. Cách chạy, vào và ra: simulate(P, opts) như mô
+// tả ở đầu engine_wf15_clint.js (engine "trái tim" của bộ mô phỏng nhanh).
 'use strict';
 const ID = require('../wf15emu/identity.js');
 
@@ -36,12 +12,6 @@ const ST_PENDING = 0, ST_ACCEPTED = 1, ST_WAITING = 2, ST_ONBOARD = 3, ST_DONE =
 const MAX_NEW_REQUESTS = 2;      // maximumNewRequestsPerVehicle
 const MAX_WORK_UNITS = 10000;    // maximumExplorationWorkUnits (diagnostic only)
 const ARM_CODES = { U: 0, RC: 1, PS: 2, DLHZ: 3, DLS: 4, NC: 5, OC: 6, RR: 7, FZ: 1, EO: 8, EOHZ: 9, RCE: 10, NCE: 11, OCE: 12, SHF: 13, SHHZ: 14, SHRC: 15, SHNC: 16 };
-// wf15: Elmi et al. 2026 Shadow Control. At the first promise every rider gets a shareability score sS (opts.sscore.score) and
-// a frozen class aSH = opts.sscore.classOf(r) (0 guaranteed | 1 allowed); budget bSH = round(aSH * slk). SHF = strict deadline
-// p <= p0 + bSH (forced vehicles as EO), SHHZ = Hoerl-Zwick floor, SHRC = Rule C ledger, SHNC = net ledger, all with bSH.
-// wf13: Elmi et al. 2026 per-rider allowance B_r = round(alpha * slk_r), slk_r = residual drop slack at the first promise
-// (pk0 + maxRide - p0). EO = Ordinary Control as a deadline p <= p0 + B_r (strict, forced vehicles as DLS); EOHZ adds the
-// Hoerl-Zwick keep-route floor; RCE = Rule C ledger with the same B_r; NCE = net ledger (refunds) with the same B_r.
 const brOf = (A, r) => Math.round(A.alpha * r.slk);
 
 function armKey(a) {
@@ -67,8 +37,6 @@ function parseArm(key) {
   return { key, name: m[1], B: Number(m[2]) * 1000 };
 }
 
-// Admission of a candidate drop ETA p for one promised rider (ledger fields Labs/net/pos/neg, p0) under arm A, given the
-// keep-route re-projection e (c = p - e). Pure; also used by tests/run_tests.js.
 function admits(A, r, p, e) {
   const c = p - e;
   switch (A.code) {
@@ -96,7 +64,7 @@ function admits(A, r, p, e) {
 function charge(r, c) { r.Labs += Math.abs(c); r.net += c; if (c > 0) r.pos += c; else r.neg -= c; }
 function armOf(a) { return { ...a, key: armKey(a), code: ARM_CODES[a.name], B: a.name === 'FZ' ? 0 : (a.B || 0), rho: a.rho === undefined ? 1 : a.rho }; }
 
-function treeSize(n, q) { // exploration nodes of one root with n mutable stops and q new requests (wf4 work formula)
+function treeSize(n, q) {
   const P1 = (n + 1) * (n + 2) / 2, P2 = (n + 3) * (n + 4) / 2;
   return q === 0 ? 1 : q === 1 ? 2 + P1 : 1 + 2 * (1 + P1) + P1 * (1 + P2);
 }
@@ -108,13 +76,12 @@ function simulate(P, opts = {}) {
   const arms = [arm0, ...(opts.shadowArms || [])].map(armOf);
   if (arms.length > 30) throw new Error('too many arms');
   for (const a of arms) if (a.code === undefined) throw new Error('unknown arm ' + a.name);
-  // wf15: opts.sscore = { score(ctx), classOf(r) } (Elmi's shareability score; NOT opts.shadowArms = counterfactual arms)
   const SSC = opts.sscore || null;
   const HAS_SH = arms.some(a => a.code >= 13 && a.code <= 16);
   if (HAS_SH && !SSC) throw new Error('Shadow arms (SHF/SHHZ/SHRC/SHNC) need opts.sscore');
   if (HAS_SH && typeof SSC.classOf !== 'function') throw new Error('Shadow arms need opts.sscore.classOf');
   if (SSC && typeof SSC.score !== 'function') throw new Error('opts.sscore.score must be a function');
-  const TA = arms[0]; // trajectory arm: its allocation gives the co-riders' managed drop headroom in the score (DC-1)
+  const TA = arms[0];
   const budgetForScore = j => (TA.code === 0 ? Infinity : (TA.code >= 13 && TA.code <= 16) ? j.bSH : (TA.code >= 8 && TA.code <= 12) ? brOf(TA, j) : TA.B);
   const armIdx = new Map(arms.map((a, i) => [a.key, i]));
   const pairs = (opts.pairs || []).map(([x, y]) => {
@@ -135,7 +102,7 @@ function simulate(P, opts = {}) {
     Labs: 0, net: 0, pos: 0, neg: 0, slk: NaN,    // ledgers: sum|c|, sum c, sum c+, sum c-; slk = Elmi residual drop slack
     k: 0, S: 0, M: 0, zs: [], notif: 0, maxPost: 0, revCount: 0, cs: [], revs: [], switches: 0,
     pickup: NaN, A: NaN, latePickup: false,
-    sS: NaN, sSw: NaN, sSd: NaN, sInst: 0, aSH: -1, bSH: NaN, swP: -1, // wf15: shareability score, Shadow class/budget, relocations before the first promise (set once at the first promise)
+    sS: NaN, sSw: NaN, sSd: NaN, sInst: 0, aSH: -1, bSH: NaN, swP: -1,
   }));
   const V = P.fleet.map((f, vi) => ({ vi, id: f.id, idStr: P.vehIdStr[vi], cap: f.capacity, pos: { node: f.node, from: -1, to: -1, phi: 0 }, route: [], load: 0, busyUntil: -Infinity, onboard: [], planVersion: 0, executed: [], moveMs: 0, loadedMoveMs: 0 }));
   const vehOrder = V.slice().sort((a, b) => (a.idStr < b.idStr ? -1 : 1));
@@ -143,13 +110,8 @@ function simulate(P, opts = {}) {
   const shadowDiff = {}, shadowAcceptDiff = {};
   const trace = opts.trace ? [] : null;
   const physF = (bin, from) => P.physFactor(bin, from);
-  // optional per-bin physical matrix (scenario travel.closure = shortest-path); otherwise T0 x factor, evaluated in the
-  // same floating-point order as wf4/sim/sim.js (exactness)
   const PM = P.physMat ? b => P.physMat(b) : null;
   const binOf = t => Math.floor(t / BIN);
-  // wf7 closed-loop forecast: opts.forecast = { prof: absolute factor profile per sim bin (held after the last), clipPickup }.
-  // The Runner integrates every projected leg along weight(b) = 1 in the bin of "now" (fb0), prof[b]/prof[fb0] after
-  // (promise_stretch.stretch semantics) instead of holding the current snapshot flat. Unset = exact RideBound (time + w).
   const FC = opts.forecast || null;
   const fprof = FC ? FC.prof : null, fH = FC ? FC.prof.length - 1 : 0;
   let fb0 = 0, fl0 = 1;
@@ -168,7 +130,6 @@ function simulate(P, opts = {}) {
   const clipPk = !!(FC && FC.clipPickup);
   const fcCount = { quoteBeyondInitial: 0, quoteBeyondRevision: 0, clippedInitial: 0, clippedRevision: 0 };
 
-  // ---------------------------------------------------------------- physical motion (FleetPy side; FIFO across bins)
   function timeToNextBoundary(v, t) {
     if (v.busyUntil > t + 1e-9) return v.busyUntil - t;
     if (v.route.length === 0) return Infinity;
@@ -270,8 +231,6 @@ function simulate(P, opts = {}) {
     return time;
   }
 
-  // strict evaluation of a changed candidate: -1 if physically/contractually infeasible; else completion time, with
-  // EV.lockOk (pickup-lock regime, arm independent), the promised riders' drops (dropR/dropP, EV.nd) and EV.slack.
   const EV = { lockOk: true, nd: 0, slack: null };
   const dropR = new Int32Array(4096), dropP = new Float64Array(4096);
   const localSlack = [], waitArr = [];
@@ -552,7 +511,6 @@ function simulate(P, opts = {}) {
           }
         }
       }
-      // ---------------- selection per arm (cost-first: max accepted count, min sum of operational cost, tie-break)
       const addBest = (obj, key, c) => {
         const cur = obj[key];
         if (!cur || c.cost < cur.cost) obj[key] = { cost: c.cost, list: [c] };
@@ -602,7 +560,7 @@ function simulate(P, opts = {}) {
           if (fz[rl.a]) continue;
           const aB = {};
           for (const c of rl.aC) if (c.mask & bit) addBest(aB, keyOfAdd(c.add, Q), c);
-          if (!aB['-']) continue; // the donor route must itself be admissible (a relocation is one atomic move)
+          if (!aB['-']) continue;
           for (const [bvi, list] of rl.bC) {
             if (fz[bvi]) continue;
             const bB = {};
@@ -691,7 +649,6 @@ function simulate(P, opts = {}) {
       for (const c of plan.ch) if (!c.noop && c.rep) { diag.reoptChosen++; if (c.rep.type === 'G1') diag.reoptChosenG1++; if (c.rep.type === 'DR') diag.reoptChosenDR++; }
       reloc = plan.rel;
       if (trace) trace.push({ t: tEval, before: V.map(v => v.route.map(s => (s.kind === PICK ? 'P' : 'D') + ':' + R[s.r].q.rq)), onboard: V.map(v => v.onboard.map(ri => R[ri].q.rq)), Q: Q.map(q => q.q.rq), chosen: plan.ch.map(c => (c.noop ? null : { add: c.add.map(ri => R[ri].q.rq), rep: c.rep ? { type: c.rep.type, rq: R[c.rep.ri].q.rq } : null, route: c.route.map(s => (s.kind === PICK ? 'P' : 'D') + ':' + R[s.r].q.rq) })), rel: reloc ? { rq: R[reloc.w].q.rq, from: V[reloc.a].id, to: V[reloc.b].id } : null, keys: Object.fromEntries(arms.map((A, ai) => [A.key, sel[ai].key])) });
-      // outcomes (RollingCostPolicy.cs:166-221): selected -> accepted; feasible but not selected -> deferred; else rejected
       const feasible = Q.map(() => false);
       const markFeasible = c => { if (!(c.mask & 1)) return; for (const ri of c.add) { const qi = Q.findIndex(q => q.i === ri); if (qi >= 0) feasible[qi] = true; } };
       for (let vi = 0; vi < V.length; vi++) if (!forced[0][vi]) for (const c of pools[vi]) markFeasible(c);
@@ -705,7 +662,6 @@ function simulate(P, opts = {}) {
     for (const v of V) { const ch = chosenRoutes[v.vi]; if (ch) { v.route = ch.route.slice(); v.planVersion += 1; } }
     for (const ri of accepted) { R[ri].state = ST_ACCEPTED; R[ri].veh = chosenRoutes.findIndex(c => c && c.add.includes(ri)); }
     if (reloc) { R[reloc.w].veh = reloc.b; R[reloc.w].switches++; diag.relocations++; }
-    // publications for promised riders (CommitmentDecisionValidator.cs:558-597; PromiseDeltaCalculator.cs:63-155)
     for (const v of V) {
       project(v, v.route, starts[v.vi], snap);
       for (const s of v.route) { if (s.kind === PICK) pPk[s.r] = tmpPk[s.r]; else pDr[s.r] = tmpDr[s.r]; }
@@ -738,7 +694,6 @@ function simulate(P, opts = {}) {
       if (r.pk0 > r.q.latest) { fcCount.quoteBeyondInitial++; if (clipPk) { r.pk0Shown = r.q.latest; fcCount.clippedInitial++; } }
       r.pubPkShown = r.pk0Shown;
     }
-    // ---------------- wf15: shareability score of the riders promised now (passive: reads route/projection state only)
     if (SSC && toOpen.length) {
       const batchSet = new Set(toOpen);
       for (const ri of toOpen) {
@@ -756,8 +711,6 @@ function simulate(P, opts = {}) {
         });
         const iP = v.route.indexOf(r.q.stopP), iD = v.route.indexOf(r.q.stopD);
         if (iP < 0 || iD < 0 || iD < iP) throw new Error('sscore: target stops not on route');
-        // remaining part of the arc the vehicle is driving (same branch and rounding as startOf); the scorer integrates it
-        // node by node like every later leg (SPEC 4.7, D9). null when the vehicle stands at a node.
         const pos = v.pos;
         let arc = null;
         if (pos.from >= 0 && pos.phi > 0) { const pm = Math.floor(pos.phi * 1000 + 1e-9); if (pm < 1000) arc = { from: pos.from, pm: Math.max(pm, 1) }; }
@@ -777,14 +730,14 @@ function simulate(P, opts = {}) {
     return accepted;
   }
 
-  function isMaterial(oPk, nPk, oDr, nDr) { // MaterialRevisionRule (CommitmentPolicy.cs:98-115): 1 s raw, 60 s bucket
+  function isMaterial(oPk, nPk, oDr, nDr) {
     return Math.abs(nPk - oPk) >= 1000 || Math.abs(nDr - oDr) >= 1000
       || Math.floor(oPk / 60000) !== Math.floor(nPk / 60000) || Math.floor(oDr / 60000) !== Math.floor(nDr / 60000);
   }
 
   function batch(t) {
     let toOpen = [];
-    const maxMicro = opts.maxMicrosteps || 1000; // FleetPy driver re-triggers while confirmations exist (wf4 guard was 6; never reached on Manhattan)
+    const maxMicro = opts.maxMicrosteps || 1000;
     for (let micro = 0; micro < maxMicro; micro++) {
       if (micro > 0) diag.microsteps++;
       const acc = decide(t, toOpen);

@@ -1,18 +1,15 @@
-// emulate_adapter.js (2026-11-08) — Chương 5, phương án A đã được chủ đề tài duyệt: thay mọi kết quả "mô phỏng nhanh,
-// cài đặt mặc định" bằng mô phỏng nhanh khớp FleetPy. Không sửa engine, quy tắc hay tham số nào:
-//   * prepareViaCell: bản sao nguyên văn của emulate_fullsys.js (= emulate_via_full.js, khóa trong VIA-FULL-PREDICTIONS.sha256);
-//   * Shadow + dự báo: optionsFor của emulate_fullsys.js; chỉ thêm tham số cấu hình (INS: x* 72, G2: x* 71) và lấy theta,
-//     các tùy chọn cấu hình, wallBudgetMs, phép tách arm/A đúng như shcore.runTask;
-//   * engine: engine_wf15_clint.js (engine wf15; không dự báo thì trùng engine gốc, đã kiểm ở emulate_fullsys.js);
-//   * chỉ số: metrics_sh.metrics(res, A) của wf20/fullsys, A = armOf(parseArm(key)), như các dòng 60 ngày cũ.
-// Thêm (không thay chỉ số cũ): early60First (khách hoàn tất đến sớm hơn giờ báo đầu quá 60 s), sumLead/nLead (tổng và số
-// khách của p0 - giờ đặt, trên khách được hứa) để tính thời lượng báo đầu.
-//
-// Usage:
-//   node emulate_adapter.js --cells <file> --arms G2:SHHZ71:N,G2:SHRC71:CL,INS:U:N,... --roots <root1>;<root2>
-//                           --out <dir> [--shard i/n] [--riders]
-// cells: mỗi dòng một ô dạng 2019-02-05-w08-r0. Mỗi ô được tìm trong các root theo thứ tự (fixtures/ và worlds/).
-// Ghi <out>/rows-<i>.ndjson (một dòng mỗi ô-nhánh) và, nếu --riders, <out>/riders-<i>.tsv. Không ghi đè.
+// MÔ PHỎNG NHANH "KHỚP FLEETPY" (chế độ adapter) CHO CÁC Ô DỮ LIỆU: nguồn của các số mô phỏng nhanh ở Chương 5.
+// Việc của file: với mỗi ô (một ngày + một khung giờ + một mẫu, ví dụ 2019-02-05-w08-r0) và mỗi nhánh (cấu hình:luật:dự
+// báo, ví dụ G2:SHHZ71:N), dựng kịch bản từ file ô, cài điểm chia sẻ Shadow và dự báo kẹt xe (như emulate_fullsys.js),
+// chạy engine rồi tính các chỉ số bằng wf20/scripts/metrics_sh.js (khách hoàn tất, giờ trả đổi qua lại visRev60, muộn
+// quá 60 s...). Không sửa engine, luật hay tham số nào; chỉ thêm tham số cấu hình (INS: x* 72, G2: x* 71) và lấy theta,
+// các tùy chọn cấu hình, wallBudgetMs, cách tách nhánh / A giống lần chạy 60 ngày gốc.
+// Thêm hai số mới (không thay chỉ số cũ): early60First (khách hoàn tất đến sớm hơn giờ báo đầu quá 60 s) và sumLead,
+// nLead (tổng và số khách của p0 - giờ đặt, để tính thời lượng báo trước).
+// Chạy: node emulate_adapter.js --cells <file> --arms G2:SHHZ71:N,G2:SHRC71:CL,INS:U:N,... --roots <root1>;<root2>
+// --out <dir> [--shard i/n] [--riders]
+// Vào: file danh sách ô (mỗi dòng một ô; mỗi ô được tìm lần lượt trong các root, thư mục fixtures/ và worlds/). Ra:
+// <out>/rows-<i>.ndjson (một dòng mỗi ô-nhánh) và, nếu có --riders, <out>/riders-<i>.tsv. Không ghi đè file có sẵn.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +100,6 @@ function prepareViaCell(cellName, root) {
   };
 }
 
-// emulate_fullsys.js optionsFor, with the configuration as a parameter (shcore.runTask: o = CONFIGS[config] + arm + wallBudgetMs)
 function optionsFor(c, rc, globalOf, spec) {
   const arm = ECL.parseArm(spec.key);
   const A = armOf(arm);
@@ -140,7 +136,6 @@ function optionsFor(c, rc, globalOf, spec) {
     if (!prof) throw new Error('no forecast sources for ' + c.day);
     o.forecast = { prof, clipPickup: true };
   } else if (spec.fc === 'CLc') {
-    // A2: wf21/n7 shcore.js lines 148-155 and 166 verbatim in meaning: causal per-target index, otherwise identical to CL
     const T = CIDX().targets[c.day];
     if (!T) throw new Error('causal index has no target ' + c.day);
     for (const sd of Object.keys(T.F)) if (!(sd < c.day)) throw new Error('causal index for ' + c.day + ' holds a day >= target: ' + sd);
@@ -193,8 +188,6 @@ function main() {
     if (P0.meta.permille !== 2000) throw new Error(c.vf + ': permille');
     if (!args.nveh && P0.fleet.length !== 62) throw new Error(c.vf + ': fleet ' + P0.fleet.length);
     if (args.nveh) {
-      // A3: fleet-size survey. As scenario.js (fleet.slice(0, nVeh)), keep the first n vehicles of the fixture fleet, which the
-      // converter takes in source order (src.fleet[:NVEH]); fixtures with 81 vehicles come from the same converter with NVEH 81.
       const n = Number(args.nveh);
       if (!(Number.isInteger(n) && n >= 1 && n <= P0.fleet.length)) throw new Error('--nveh ' + n + ' > fleet ' + P0.fleet.length);
       P0.fleet = P0.fleet.slice(0, n);
@@ -208,7 +201,6 @@ function main() {
       globalOf = P0.meta.nodeIdsFixture.map(id => { const m = /^node-(\d{6})$/.exec(id); if (!m) throw new Error('node id ' + id); return Number(m[1]); });
     }
     for (const spec of specs) {
-      // one prepared cell for every arm, as emulate_via_full.js and emulate_fullsys.js did for the sealed predictions
       const P = P0;
       const { o, A, rec, theta } = optionsFor(c, rc, globalOf, spec);
       const t = Date.now();

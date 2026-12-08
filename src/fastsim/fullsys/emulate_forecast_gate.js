@@ -1,8 +1,9 @@
-// ADR-089 GĐ4 forecast gate (sealed before the RideBound job): the closed-loop forecast alone, without Shadow.
-// Arm FS-G2-RCE35-CL = G2 k8 + Rule C with Elmi's budget (RCE35) + CL forecast (prev4 profile of the day/window, clipPickup),
-// on the full-node F14 cells d20190919-vf-r0-w08 and -w17, in adapter mode with the integer-ms leg rule
-// (engine_wf15_clint.js). Same rider columns as emulate_via_full.js.
-// Usage: node emulate_forecast_gate.js <data root> <out.tsv>
+// CỔNG KIỂM DỰ BÁO (đóng dấu trước khi chạy RideBound): chạy riêng dự báo vòng kín, không có Shadow.
+// Nhánh FS-G2-RCE35-CL = G2 (chuyển khách đang chờ, tối đa 8 xe đích) + luật C với hạn mức kiểu Elmi (RCE35) + dự báo
+// CL (hồ sơ prev4 của ngày và khung giờ, clipPickup). Chạy trên hai ô F14 nút đầy đủ d20190919-vf-r0-w08 và
+// d20190919-vf-r0-w17, ở chế độ adapter (làm tròn ms từng chặng) bằng engine_wf15_clint.js. Cột khách giống
+// emulate_via_full.js; ghi thêm file -counts.tsv và -profiles.json.
+// Chạy: node emulate_forecast_gate.js <data root> <out.tsv>   (không ghi đè file có sẵn)
 'use strict';
 const fs = require('fs');
 const path = require('path');

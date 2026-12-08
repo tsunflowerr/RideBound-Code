@@ -1,20 +1,10 @@
-// The FleetPy Manhattan road network (FleetPy, Zenodo record 15187906, CC BY 4.0) for the shareability score
-// (sscore.js) and the lambda tables (lambda.js). fetch_network.js downloads its four CSV files; expected/network.sha256
-// lists them.
-//
-// build(dataRoot) reads <dataRoot>/wf5/data/nyc-via/fleetpy-manhattan/FleetPy_Manhattan__*.csv and returns
-//   N                    number of nodes (4,411); node n is line n of nodes.csv
-//   D, DT                Uint16Array N*N: free-flow seconds of the shortest path from -> to (row-major), and its
-//                        transpose (DT[b*N + a] = D[a*N + b], so a column of D is read as a row of DT)
-//   csrStart/csrTo/csrW  the directed edges grouped by start node, in file order, with integer travel seconds: the
-//                        edges leaving node u are k = csrStart[u] .. csrStart[u+1]-1 (sscore.js rebuilds paths)
-//   zoneIds              the taxi zones that contain a node, ascending; zoneIdx: node -> index into zoneIds; zoneSize
-// D comes from Dijkstra run from every node. That takes seconds, so D is cached in
-// <dataRoot>/wf6/via-many-days/work/ff_apsp_u16.bin (N*N uint16, little-endian; its sha256 is in
-// expected/network.sha256), and a cache file of the right size is used as it is.
-// Every array lives in a SharedArrayBuffer, and attach()
-// adds the per-thread parts (zone lookup, shortest-path cache). toy() builds a small network for tests with the same
-// code.
+// MẠNG ĐƯỜNG MANHATTAN CỦA FLEETPY, DÙNG CHO ĐIỂM CHIA SẺ (sscore.js) VÀ BẢNG LAMBDA (lambda.js).
+// build(dataRoot) đọc 4 file CSV (do fetch_network.js tải) và trả về: số nút N (4.411); bảng D = thời gian đi thông
+// thoáng ngắn nhất giữa mọi cặp nút (giây, N x N) và bản chuyển vị DT; các cạnh dạng CSR (csrStart, csrTo, csrW) để
+// dựng lại đường đi; vùng taxi của từng nút (zoneIds, zoneIdx, zoneSize).
+// D tính bằng Dijkstra từ mọi nút (mất vài giây) rồi lưu cache ff_apsp_u16.bin; lần sau dùng lại nếu file cache đúng
+// kích thước. Mọi mảng nằm trong SharedArrayBuffer để các luồng dùng chung; attach() thêm phần riêng của từng luồng.
+// toy() dựng một mạng nhỏ để test bằng cùng đoạn mã.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +20,6 @@ const FILE = {
 
 const shared = (Type, n) => new Type(new SharedArrayBuffer(Type.BYTES_PER_ELEMENT * n));
 
-// The named columns of a CSV file, as integers, one object per data line (these files have no quoted fields).
 function readCsv(file, columns) {
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(line => line.length > 0);
   const header = lines[0].split(',');
@@ -69,8 +58,6 @@ function build(dataRoot) {
   return fromEdges(nodes.length, edges, zoneOfNode, path.join(dataRoot, APSP_CACHE));
 }
 
-// Toy network for unit tests: nodes 0..N-1, directed edges [[from, to, seconds], ...], the zone of every node
-// (any integer ids).
 function toy(N, edges, zoneOfNode) { return fromEdges(N, edges, zoneOfNode, null); }
 
 function fromEdges(N, edges, zoneOfNode, cacheFile) {
@@ -117,9 +104,6 @@ function cachedAllPairs(file, N, csrStart, csrTo, csrW) {
   return D;
 }
 
-// All-pairs shortest travel times: Dijkstra from every node, with a binary min-heap of (node, distance) entries. A node
-// may sit in the heap several times; an entry whose distance is already beaten is skipped when it comes out. Edge
-// weights are integers, so every distance is exact.
 function allPairs(N, csrStart, csrTo, csrW) {
   const D = shared(Uint16Array, N * N);
   const dist = new Float64Array(N);
@@ -129,7 +113,7 @@ function allPairs(N, csrStart, csrTo, csrW) {
     dist.fill(Infinity);
     dist[s] = 0;
     let size = 0;
-    const push = (node, d) => {          // add at the bottom, then move up past every parent with a larger distance
+    const push = (node, d) => {
       let i = size++;
       while (i > 0) {
         const parent = (i - 1) >> 1;

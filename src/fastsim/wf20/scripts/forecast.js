@@ -1,10 +1,13 @@
-// wf7/c-forecast: NYC port of the thesis Family A forecast (FORECAST-PLAN.md s.2; display_layer.py, promise_stretch.py,
-// preflight_world_v1_3.forecast_profile). Library, no side effects.
-//   index      f(d, b) = exp(e_med(d, b) - month median of e_med), TLC-MP15 pickup-bin Yellow polish, one polish per month
-//   sources    prev4 (PRIMARY) / prev8: same weekday, previous 4 (8) calendar weeks, minus EXCLUDED days, >= 2 sources
-//   profile    m(b) = mean over sources of the ABSOLUTE factor at clock bin s + b, b = 0..HOLD (held after HOLD)
-//   stretch    t + S solves integral_t^{t+S} 1/weight = work; weight(b) = 1 in the current bin b0, m(b)/m(b0) after
-//   display    D = max(p, S(t, p - t)) (one-sided)
+// THƯ VIỆN DỰ BÁO KẸT XE (không có tác dụng phụ): bản NYC của dự báo "Family A" trong khóa luận.
+// - index: f(ngày, khung 15 phút) = hệ số kẹt xe lấy từ bảng TLC-MP15 (median polish của các chuyến Yellow, mỗi tháng
+// một bảng).
+// - sources: nguồn dự báo prev4 (chính) hoặc prev8 = cùng thứ trong tuần của 4 (hoặc 8) tuần trước, bỏ các ngày ngoại
+// lệ (EXCL), cần ít nhất 2 nguồn.
+// - profile: m(b) = trung bình của hệ số tuyệt đối của các nguồn tại khung b kể từ giờ bắt đầu cửa sổ, giữ nguyên sau
+// mốc HOLD.
+// - stretch: kéo dài một chặng: t + S giải tích phân của 1 / trọng số = khối lượng việc; trọng số = 1 trong khung hiện
+// tại, m(b) / m(b0) ở các khung sau.
+// - display: giờ trả hiển thị D = max(p, S(t, p - t)), chỉ nới ra, không rút ngắn.
 'use strict';
 const fs = require('fs');
 const BIN = 900000;
@@ -15,7 +18,6 @@ function readBins(file) {
   const iD = h.indexOf('day'), iB = h.indexOf('bin'), iE = h.indexOf('e_med'), iN = h.indexOf('n');
   return L.slice(1).map(l => { const v = l.split(','); return { d: v[iD], b: +v[iB], e: +v[iE], n: +v[iN] }; });
 }
-// files: list of bins.csv (one per month). Each month normalised by its own median bin effect (as wf5 analyze_tlc.js).
 function loadIndex(files) {
   const F = {}, N = {};
   for (const f of files) {

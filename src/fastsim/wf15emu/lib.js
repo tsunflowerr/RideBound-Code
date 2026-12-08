@@ -1,11 +1,13 @@
-// Shared helpers: fixture loading, id mapping.
+// HÀM DÙNG CHUNG: đọc một ô (fixture) của RideBound và đổi mã yêu cầu.
+// loadCell(cell, panelRoot): đọc scenario-content.json và normalizer-configuration.json của ô; trả về số nút N, ma trận
+// thời gian đi gốc T0 (ms), danh sách khách (giờ đến, hạn đón, thời gian ngồi xe tối đa, nút đón / trả, số người), đội
+// xe và cấu hình chuẩn hóa. rqId(raw): mã yêu cầu kiểu adapter, "rq-" + sha256. Thư mục dữ liệu lấy từ paths.js
+// (RB_DATA).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// LOCAL COPY (2026-10-22, home machine): only these path constants differ from the bundle's code/wf5/runner/lib.js.
-// SP was a folder of the machine that ran it. Fixtures come from the reference worktree at 7435661 (same committed bytes).
 const SP = require('../paths.js').DATA;
 const FIXTURE_ROOT = SP + '/wp9-confirmatory-fixed-panel-v2';   // default only: the Chapter 5 drivers always pass the fixture folder
 
@@ -47,7 +49,6 @@ function loadCell(cell, panelRoot = FIXTURE_ROOT) {
   return { cell, N, T0, requests, fleet, norm, timeWindow: j.timeWindow, nodeIds, sourceArtifactSha256: j.sourceArtifactSha256, scenarioId: j.scenarioId };
 }
 
-// Adapter request id: "rq-" + sha256(typed frame of the FleetPy raw id) (mapping.py:20-77, namespace "rq").
 function rqId(raw) {
   const enc = Buffer.from(raw, 'utf8');
   const len = Buffer.alloc(8);

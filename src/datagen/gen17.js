@@ -1,36 +1,17 @@
-// Builds the NYC Via cells ("P512") that the 60-day, F14 and F16 tables run on, from public data:
-//   requests  NYC TLC High Volume FHV trip records 2019, Via (hvfhs_license_num HV0004), Manhattan-internal trips,
-//             exported per day and window by via_month.sql and via_windows.sql (DuckDB) into via_windows.csv
-//   network   the FleetPy Manhattan network (Zenodo 15187906, CC BY 4.0) through network.js: the free-flow shortest
-//             travel times D (seconds) and the taxi zone of every node
-//   traffic   F(day, 15-min bin), travel-time factors on the FleetPy scale (TLC-MP15, a median polish of TLC Yellow
-//             trip durations): data/factors.json.gz, the gzip of the original factors.json (content sha256 6831cc6e...)
-// One cell = one day, one window (w08 = 08:00-10:00, w17 = 17:00-19:00) and one resample index r:
-//   requests  one seeded shuffle of the window's eligible requests (both zones are on the network); P<n> = the first n
-//   nodes     a seeded random network node of the pickup zone and of the drop-off zone (seeded by month and TLC row id,
-//             so the same request gets the same nodes in every cell); a trip inside one zone gets two different nodes
-//   fleet     seeded random distinct origin nodes of the sampled requests, as many as --fmax gives for n (a run cuts
-//             the fleet with its nVeh override)
-//   travel    matrix kappa x D in ms, kappa = F(day, window start s); profile f(b) = F(day, s+b) / F(day, s) for
-//             b = 0..15 (4 h), rounded to 6 decimals and held after the last bin
-//   service   pickup window 600 s, decision timer 600 s, max ride 1500 permille (runs override it), dwell 0, capacity 4
-// Writes <out>/weekdays-P<n>/<cell>.json (a format-v1 scenario, read by src/adapter/convert_via_full_v2.py), <out>/matrices/<cell>-n<n>.bin
-// (int32 little-endian ms, row-major over the cell's nodes in ascending node order),
-// <out>/provenance/<cell>-n<n>.prov.json and <out>/summary-weekdays.json (the cells of this run only: the next run
-// overwrites it). Prints one line per cell.
-//
-// Usage: node gen17.js --days <days.csv> --windows <via_windows.csv> --factors <factors.json[.gz]> --data <data root>
-//          --out <dir> [--resample k] [--seedtag tag] [--fmax n:fleet,...]
-//   --days      a CSV with a column "day"; the days run in file order
-//   --data      the data root, RB_DATA of src/fastsim (network.js reads the network files and the all-pairs cache)
-//   --resample  k (default 0): another request sample and fleet per k; the nodes of a request do not change
-//   --seedtag   the tag in the sample and fleet seeds (default wf14-confirm)
-//   --fmax      cell sizes and their fleets (default 512:96,256:56); P256 = the first 256 of the P512 shuffle
-// The shipped cells (check with  sha256sum -c <list>  inside <out>):
-//   60-day (F14 is a subset): --days data/days_60.csv --fmax 512:96, then --resample 0, 1 and 2 in that order;
-//     expected/wf14-60day-cells.sha256 (its summary-weekdays.json is the one the r2 run writes)
-//   F16: --days data/days_F16.csv --seedtag wf17-fresh --fmax 512:96, --resample 0, 1, 2, copying
-//     summary-weekdays.json to summary-weekdays-r<k>.json after each run; expected/wf17-f16-cells.sha256
+// SINH CÁC "CELL" NYC VIA P512 (Ô DỮ LIỆU) CHO CÁC BẢNG 60 NGÀY, F14, F16, TỪ DỮ LIỆU CÔNG KHAI.
+// Một cell = một ngày + một khung giờ (w08 = 08:00-10:00, w17 = 17:00-19:00) + một chỉ số lấy mẫu lại r. Gồm:
+// - yêu cầu: các chuyến Via (TLC High Volume FHV 2019, HV0004, trong Manhattan) của khung giờ, xáo trộn theo hạt giống;
+// P<n> là n chuyến đầu.
+// - nút: mỗi chuyến được gán một nút đón và một nút trả ngẫu nhiên (theo hạt giống) trong vùng taxi tương ứng.
+// - đội xe: các nút xuất phát khác nhau, lấy ngẫu nhiên từ nút đón của các chuyến đã chọn (--fmax cho số xe).
+// - di chuyển: ma trận thời gian đi = hệ số kẹt xe của ngày x thời gian đi thông thoáng của mạng; kèm hồ sơ hệ số theo
+// từng 15 phút trong 4 giờ.
+// - dịch vụ: cửa sổ đón 600 s, đồng hồ quyết định 600 s, thời gian ngồi xe tối đa 1,5 lần đi thẳng (lúc chạy có thể
+// đổi), dừng 0 s, xe 4 chỗ.
+// Ghi <out>/weekdays-P<n>/<cell>.json (kịch bản định dạng v1), <out>/matrices/<cell>-n<n>.bin,
+// <out>/provenance/<cell>-n<n>.prov.json và <out>/summary-weekdays.json; in một dòng cho mỗi cell.
+// Chạy: node gen17.js --days <days.csv> --windows <via_windows.csv> --factors <factors.json[.gz]> --data <data root>
+// --out <dir> [--resample k] [--seedtag tag] [--fmax n:fleet,...]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -56,8 +37,6 @@ function parseArgs(argv) {
   return args;
 }
 
-// A CSV file without quoted fields -> one object per data line, keyed by the header. A cell that reads as a number
-// becomes a number, any other cell stays text (so "2019-02-05" and "w08" stay text).
 function readCsv(file) {
   const text = fs.readFileSync(file, 'utf8');
   if (text.includes('"')) throw new Error(`${file}: quoted CSV fields are not supported`);
@@ -70,7 +49,6 @@ function readCsv(file) {
   });
 }
 
-// mulberry32: seeded uniform numbers in [0, 1); each draw adds 0x6d2b79f5 to the 32-bit state and mixes it
 function rng(seed) {
   let state = seed >>> 0;
   return () => {
@@ -82,7 +60,6 @@ function rng(seed) {
   };
 }
 
-// FNV-1a, 32 bits, over the UTF-16 code units of a text: turns the name of a random stream into its seed
 function strSeed(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
@@ -122,7 +99,6 @@ for (let node = 0; node < N; node++) {
   if (!zoneNodes.has(zoneOf(node))) zoneNodes.set(zoneOf(node), []);
   zoneNodes.get(zoneOf(node)).push(node);
 }
-// the same files network.js reads; their sha256 and the node coordinates (UTM 18N metres) go into the cells
 const networkDir = path.join(args.data, 'wf5', 'data', 'nyc-via', 'fleetpy-manhattan');
 const nodesFile = path.join(networkDir, 'FleetPy_Manhattan__networks__Manhattan_2019_corrected__base__nodes.csv');
 const edgesFile = path.join(networkDir, 'FleetPy_Manhattan__networks__Manhattan_2019_corrected__base__edges.csv');

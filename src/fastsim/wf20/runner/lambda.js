@@ -1,13 +1,13 @@
-// wf15 (SPEC 4.5): per-cell zone demand rates lambda_z (requests per second) for the shareability score.
-//   observations  obs^i[z] = number of the cell's requests with arrivalMs in [i*I, (i+1)*I) and origin (destination) zone z
-//                 (every request counts, rejected ones included; I = 600 000 ms; after the 2-h window obs = 0)
-//   prior         lambda_hat^0[z] = phi * nPrev[z] / 3600, phi = sampled / eligible (cell provenance), nPrev = eligible Via
-//                 requests of the same day's preceding hour (wf15/work/prior_prevhour.csv); fallback when sum nPrev = 0:
-//                 (sampled / 7200) * |N_z| / N (counted in .fallbacks)
-//   smoothing     lambda_hat^i[z] = a * obs^{i-1}[z] / (I/1000) + (1 - a) * lambda_hat^{i-1}[z]   (i >= 1, O and D apart)
-//   causal use    a promise at tEval uses lambda_hat^{floor(tEval / I)} for every instant (flat SES forecast)
-//   oracle use    (non-causal diagnostic, SPEC 6.4) an instant at t uses obs^{floor(t / I)} / (I/1000)
-// Zone weights per node: w[n] = lambda[z(n)] / |N_z(n)| (the "z" arrays below are lambda_z / |N_z| per zone).
+// TỐC ĐỘ KHÁCH ĐẾN THEO VÙNG TAXI (lambda_z, số yêu cầu mỗi giây) DÙNG CHO ĐIỂM CHIA SẺ.
+// makeLambda ước lượng, cho mỗi cell, lambda của từng vùng z (riêng vùng đón O và vùng trả D):
+// - quan sát: đếm yêu cầu của cell theo từng khoảng 10 phút (kể cả yêu cầu bị từ chối).
+// - giá trị đầu: lấy từ số chuyến Via của giờ liền trước cùng ngày, nhân tỷ lệ phi = số đã lấy mẫu / số đủ điều kiện;
+// nếu giờ trước không có chuyến nào thì chia theo số nút của vùng.
+// - làm mượt: lambda_i = a x quan_sát_(i-1) + (1 - a) x lambda_(i-1).
+// - cách dùng: lời hứa tại giờ tEval dùng lambda của khoảng chứa tEval (chế độ causal); chế độ oracle dùng số quan sát
+// thật (chỉ để chẩn đoán, không nhân quả).
+// Trọng số mỗi nút = lambda của vùng / số nút của vùng.
+// Nội dung giống hệt src/datagen/lambda.js.
 'use strict';
 
 function makeLambda(o) {

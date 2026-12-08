@@ -1,11 +1,8 @@
-// Downloads the four FleetPy Manhattan network files that network.js reads (FleetPy, Zenodo record 15187906, CC BY 4.0)
-// into a data root and checks them against expected/network.sha256. Then it builds the all-pairs table once
-// (network.js writes the cache file) and checks the cache against the same list.
-// Only those four members are read from the 409 MB zip on Zenodo, with HTTP range requests (about 0.2 MB in all).
-// Files that are already there with the right sha256 are kept.
-//
-// Usage: node fetch_network.js <data root>          (the data root, RB_DATA of src/fastsim)
-// Check by hand: cd <data root> && sha256sum -c <this folder>/expected/network.sha256
+// TẢI MẠNG ĐƯỜNG MANHATTAN (FleetPy, Zenodo 15187906) VỀ THƯ MỤC DỮ LIỆU VÀ KIỂM TRA.
+// Chỉ lấy 4 file CSV mà network.js đọc từ file zip 409 MB trên Zenodo (bằng HTTP range, khoảng 0,2 MB), so sha256 với
+// expected/network.sha256; file đã có và đúng thì giữ nguyên. Sau đó dựng bảng thời gian đi giữa mọi cặp nút một lần
+// (network.js ghi cache) và kiểm cache theo cùng danh sách.
+// Chạy: node fetch_network.js <data root>   (data root là RB_DATA của src/fastsim)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +21,6 @@ async function zipBytes(range) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-// the zip's central directory: member name -> { method, size (compressed), offset (of its local header) }
 async function zipMembers() {
   const tail = await zipBytes('bytes=-65557');      // the end record: 22 bytes and a comment of at most 65,535 bytes
   const end = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));

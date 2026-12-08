@@ -1,7 +1,7 @@
-// nyc-via: FleetPy Manhattan network (Zenodo 15187906, CC BY 4.0; members range-fetched into data/nyc-via/fleetpy-manhattan)
-// -> all-pairs shortest FREE-FLOW travel times (Dijkstra on the directed edge list, integer seconds as in edges.csv),
-// node -> taxi zone map (node_zone_info + general_info). Files are DATA (CSV parsed as text).
-// Exports load(dataDir, workDir): caches the APSP as work/ff_apsp_u16.bin (N*N uint16 seconds, row-major from -> to).
+// MẠNG ĐƯỜNG NYC-VIA (Manhattan, FleetPy) CHO MÔ PHỎNG NHANH.
+// Đọc các file CSV của mạng (tải từ Zenodo 15187906, chỉ đọc như dữ liệu), tính thời gian đi thông thoáng ngắn nhất
+// giữa mọi cặp nút (Dijkstra trên danh sách cạnh có hướng, giây nguyên) và bản đồ nút -> vùng taxi. load(dataDir,
+// workDir) lưu cache work/ff_apsp_u16.bin (N x N uint16 giây, hàng = nút đi, cột = nút đến).
 'use strict';
 const fs = require('fs');
 const path = require('path');

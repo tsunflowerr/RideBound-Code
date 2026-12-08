@@ -1,22 +1,14 @@
-// Số liệu của chương trình chính trong khóa luận, tính lại từ bảng từng khách của 360 lượt chạy và so với số in trong
-// khóa luận: Bảng 5.2, Bảng 5.3, Hình 5.1 và các số ở mục 5.3, 5.4, 5.5.2 (nhóm hạn mức 0), 5.7.2 và 5.8.4.
-//
-// Đầu vào (ghi bởi src/adapter/riders.py, hai cấu hình FS-G2-SHHZ71-N và FS-G2-SHRC71-CL; README mục 3.3):
-//   riders.tsv     --out        (role, cell, requestId, lifecycle, t0, p0, D0, A, served, sumAbsC, nonzeroC, netC, maxAbsC, shared)
-//   sequences.tsv  --sequences  (role, cell, requestId, dropSequence = các giờ trả đã công bố, bỏ lần công bố lúc trả)
-// Tùy chọn:
-//   --pred <tsv>         dự đoán mô phỏng nhanh F14 + F16 nối lại (cột aSH = nhóm Shadow; 0 = hạn mức 0), cho mục 5.5.2
-//   --full-common <json> full_common.json của src/fastsim/adapter60/full_common.py (sai số theo thời gian; đối chiếu chéo)
-//
-// Định nghĩa theo mục 5.1.3 của khóa luận và full_common.py: chỉ khách hoàn tất (served = 1); đổi qua lại = có cả
-// dời muộn và dời sớm ≥ ngưỡng, mỗi lần so với giờ báo liền trước; tổng mức đổi giờ = ngưỡng 5 s, mốc là giờ báo ghi
-// nhận gần nhất; gộp theo ngày (đếm: tổng ba mẫu chia 3, cộng hai khung; tỷ lệ: cộng trong ngày rồi chia); hiệu = kết
-// hợp − đối chứng cùng ngày; khoảng tin cậy 95 % theo t(29).
-//
-// usage: node check_main_results.js <riders.tsv> <sequences.tsv | -> [--pred <tsv>] [--full-common <json>]
-// '-' thay cho sequences.tsv: bỏ qua các chỉ số tính từ chuỗi giờ báo (đổi qua lại, tổng mức đổi giờ).
-// In ra từng dòng "OK | KHÁC | BỎ QUA | THÔNG TIN", nhãn, số trong khóa luận, số tính lại, mục của khóa luận.
-// Dòng cuối: tổng OK/KHÁC/BỎ QUA; mã thoát 1 khi có dòng KHÁC.
+// KIỂM TRA SỐ LIỆU CỦA CHƯƠNG TRÌNH CHÍNH TRONG KHÓA LUẬN: tính lại từ bảng từng khách rồi so với số đã in.
+// Đọc bảng từng khách của 360 lượt chạy (riders.tsv do src/adapter/riders.py ghi; sequences.tsv là chuỗi giờ trả đã báo
+// của từng khách), cho hai cấu hình: đối chứng FS-G2-SHHZ71-N và đầy đủ FS-G2-SHRC71-CL. Tính lại Bảng 5.2, Bảng 5.3,
+// Hình 5.1 và các số ở mục 5.3, 5.4, 5.5.2, 5.7.2, 5.8.4, rồi so với số in trong khóa luận.
+// Cách tính theo mục 5.1.3: chỉ lấy khách hoàn tất; gộp theo ngày (số đếm: tổng ba mẫu chia 3, cộng hai khung giờ; tỷ
+// lệ: cộng trong ngày rồi chia); hiệu = đầy đủ trừ đối chứng cùng ngày; khoảng tin cậy 95% theo t(29).
+// Chạy: node check_main_results.js <riders.tsv> <sequences.tsv hoặc -> [--pred <tsv>] [--full-common <json>]. Dấu "-"
+// thay sequences.tsv thì bỏ qua các chỉ số tính từ chuỗi giờ báo. --pred: dự đoán mô phỏng nhanh F14 + F16 (cho mục
+// 5.5.2). --full-common: full_common.json (đối chiếu chéo sai số theo thời gian).
+// Ra: mỗi dòng là OK / KHÁC / BỎ QUA / THÔNG TIN kèm nhãn, số trong khóa luận và số tính lại; dòng cuối là tổng, mã
+// thoát 1 nếu có dòng KHÁC.
 'use strict';
 const fs = require('fs');
 
@@ -272,14 +264,11 @@ if (fullCommonFile) {
   checkInt('full_common: khách chung', '56.330', fcj.n.common, 'đối chiếu chéo');
   check('sai số theo thời gian đối chứng (gộp khách)', '0,68', fcj.pooled.ctl_all.timed_abs, 'mục 5.3.3');
   check('sai số theo thời gian kết hợp (gộp khách)', '0,60', fcj.pooled.full_all.timed_abs, 'mục 5.3.3');
-  // mục 5.3.3, mức từng khung: gộp trên từng khách của khung (khóa pooled_win), như sai số giờ báo đầu cùng câu.
-  // Trung bình theo ngày (khóa levels) khác ở chữ số thứ ba, chỉ in để tham khảo.
   for (const [win, role, c, f, where] of [['w08', 'sáng', '0,665', '0,520', 'mục 5.3.3'], ['w17', 'chiều', '0,688', '0,671', 'mục 5.3.3']]) {
     const pw = fcj.pooled_win && fcj.pooled_win[win];
     if (pw) {
       check(`sai số theo thời gian ${role}, đối chứng (gộp khách)`, c, pw.ctl_all.timed_abs, where);
       check(`sai số theo thời gian ${role}, kết hợp (gộp khách)`, f, pw.full_all.timed_abs, where);
-      // đối chiếu chéo cách gộp từng khung: số khách và sai số giờ báo đầu của full_common bằng bảng từng khách
       for (const [g, rl, keys] of [['ctl_all', CTL, allC], ['full_all', FULL, allF]]) {
         const n = [...keys].filter((q) => riders[rl].get(q).win === win).length, ia = pooled(rl, keys, 'initAbs', win);
         const same = pw[g].n === n && Math.abs(pw[g].init_abs - ia) < 1e-6;

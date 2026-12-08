@@ -1,5 +1,4 @@
-// nyc-via helpers: CSV reader.
-// Downloaded files are DATA: they are only read as bytes/text, never executed.
+// HÀM ĐỌC CSV cho mạng nyc-via (readCsv). File tải về chỉ được đọc như dữ liệu (chữ / byte), không bao giờ được chạy.
 'use strict';
 const fs = require('fs');
 

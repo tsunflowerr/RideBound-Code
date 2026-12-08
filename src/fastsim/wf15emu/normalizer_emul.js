@@ -1,9 +1,7 @@
-// Exact emulation of the normalizer output that a round-4 grid would change
-// (repos/RideBound-run/src/RideBound.Benchmarking/Normalization/FleetPyManhattanNormalizer.cs):
-//   maxRideTimeMs  = max(direct, ScaleIntegerTiesToEven(direct, MaximumRideTimePermille, 1000))   (lines 428-445, 1070-1086)
-// Requests, request ids, node pool and travel arcs do not depend on ScenarioId, VehicleCount or the permille
-// (ReadDemand 566-645, SelectRequests 647-757, PseudonymousRequestId 1088-1098); verify_fixtures.js checks this on the
-// v2 and v3-veh4 panels, which differ in ScenarioId and VehicleCount only.
+// MÔ PHỎNG BƯỚC "CHUẨN HÓA" CỦA RIDEBOUND (FleetPyManhattanNormalizer.cs) cho phần thay đổi theo tham số.
+// maxRideFromPermille tính thời gian ngồi xe tối đa = max(thời gian đi thẳng, thời gian đi thẳng x permille / 1000),
+// làm tròn về số chẵn khi hòa, giống C#. Các phần khác của kịch bản (khách, mã yêu cầu, tập nút, cung đường) không phụ
+// thuộc ScenarioId, số xe hay permille.
 'use strict';
 
 // decimal.Round(value * numerator / denominator, 0, MidpointRounding.ToEven) for non-negative integers

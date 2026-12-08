@@ -1,9 +1,10 @@
-// Rider-by-rider comparison of RideBound (C# Runner in FleetPy) with the fast simulator on the same cells: the check of
-// thesis Section 5.2. Both inputs are rider tables with the same columns:
-//   real       written by src/adapter/riders.py from the job folders;
-//   predicted  written by src/fastsim/fullsys/emulate_fullsys.js adapter (or emulate_fullsys_f16.js).
-// A rider is identical when the nine fields below are equal; a cell-arm is identical when every rider is.
-// usage: node compare_riders.js <real riders.tsv> <predicted riders.tsv>
+// SO SÁNH TỪNG KHÁCH GIỮA RIDEBOUND THẬT (Runner C# chạy trong FleetPy) VÀ MÔ PHỎNG NHANH trên cùng các ô: phép kiểm
+// của mục 5.2 khóa luận.
+// Đọc hai bảng khách cùng cột: bảng thật (src/adapter/riders.py ghi từ các thư mục job) và bảng dự đoán
+// (emulate_fullsys.js adapter hoặc emulate_fullsys_f16.js ghi). Một khách "giống hệt" khi 9 trường t0, p0, A, served,
+// sumAbsC, nonzeroC, netC, maxAbsC, shared đều bằng nhau; một cell-arm giống hệt khi mọi khách của nó giống hệt. In
+// từng cell-arm và dòng tổng.
+// Chạy: node compare_riders.js <riders.tsv thật> <riders.tsv dự đoán>
 'use strict';
 const fs = require('fs');
 
@@ -21,7 +22,6 @@ function read(file) {   // "role|cell" -> requestId -> row
   }
   return out;
 }
-// numbers are compared as numbers ("1203199" = "1203199.0"), anything else as text ("" for a rider never dropped off)
 const same = (a, b) => (a !== '' && b !== '' && !isNaN(a) && !isNaN(b) ? Number(a) === Number(b) : a === b);
 
 const [realFile, predFile] = process.argv.slice(2);

@@ -1,56 +1,65 @@
-// ADR-089 GD4 (2026-11-03): copy of emulator-wf15/engine.js (sha256 908a29619f55a134f9ed5a0d35d4be1d3c502f07de78dc6fc704963690e7496f)
-// with ONE change for the adapter-mode closed-loop forecast: legF rounds each projected leg arrival to an integer ms
-// (Math.round, ties toward +inf; times are non-negative), because RideBound keeps SimTime in integer ms. Without a forecast
-// legF is unused and the engine is the original. require of identity.js made absolute.
-// Generalized screening engine derived from the exact RideBound cost-first emulator (wf4/sim/sim.js).
+// ENGINE MÔ PHỎNG NHANH - "trái tim" của bộ mô phỏng JavaScript (thay cho việc chạy RideBound C# đầy đủ).
+// Việc của file: chạy lại một cell (một ngày + một khung giờ) từ đầu đến cuối. Xe chạy trên đường, khách lần lượt đến;
+// mỗi lần có khách chờ thì sinh các phương án chèn khách vào lộ trình từng xe, lọc phương án theo luật hứa giờ của
+// nhánh (arm) đang thử, chọn kế hoạch cho cả đội (nhận nhiều khách nhất, rồi tổng chi phí chạy nhỏ nhất, hòa thì theo
+// thứ hạng mã phương án như C#), cập nhật lộ trình và ghi lại giờ đã hứa cùng các lần đổi giờ của từng khách.
+// Không dùng OR-Tools: mỗi lần chỉ có tối đa 2 khách mới nên kế hoạch được chọn bằng cách liệt kê. Để mặc định thì
+// quyết định giống Runner của RideBound (đã đối chiếu từng khách với bản wf4/sim/sim.js).
 //
-// DEFAULT = exact RideBound Runner v3 semantics (insertion-only generator, exact final-confirmation pickup-ETA locks,
-// cost-first hard-vector selection, candidate-id-rank tie-break, 100-candidate pool retention). With every option at its
-// default the engine reproduces wf4/sim/sim.js decision for decision (calibrate.js checks 4083/4083 archived riders).
-//
-// Prepared scenario interface P (fixtures.js for the RideBound fixtures, scenario.js for the generic format v1):
-//   N, T0 (Float64Array N*N base travel ms), binMs, physFactor(bin, fromNode) (physical speed factor, FIFO across bins),
-//   snapOf(bin) -> Float64Array N*N (Runner view: snapshot of the bin containing now, held flat),
-//   snapHash(bin) (identity of the snapshot, enters candidate ids), reqs (sorted by arrival, protocol id; each with
-//   stopP/stopD {r, kind, node, code, sid, body}), fleet [{id, node, capacity}], vehIdStr[], dwell, drainTimerMs, clockGuardMs.
-//
-// Options (opts):
-//   arm        trajectory arm {name, B (ms), rho} ; names U RC PS DLHZ DLS NC OC RR FZ (FZ = RC with B = 0)
-//   shadowArms state-matched counterfactual arms evaluated on the same candidate set at every decision
-//   pairs      [[keyA, keyB], ...] arm keys (trajectory key or shadow keys) for the discrimination counters
-//   reopt      { g1: cap (0 = off), dr: cap (0 = off), g2: cap (0 = off), g2Targets: max target vehicles (Infinity),
-//                rootPairs: true (re-optimization roots are full alternative roots: single AND pair insertions, as B4) }
-//   lock       'exact' (RideBound) | 'ratchetFloor' (pickup in [min(v, e), e], v = published pickup ETA) | 'ratchet' (<= e) | 'none'
-//   poolCap    per-vehicle candidate pool cap incl. no-op (RideBound 100); re-optimization modes default to Infinity
-//   tieMode    'id' (RideBound candidate-id rank) | 'index'
-//   reoptTie   'prefer-keep' (default: among exactly tied plans prefer fewer re-optimization moves, then id rank) | 'id'
-//   wallBudgetMs optional wall-clock budget for one run (default none). When exceeded the run throws an Error with
-//              code 'WALL_BUDGET' (a truncated run is never returned as if complete). Only read when set, so exact mode is unaffected.
+// Gọi: simulate(P, opts) -> kết quả.
+//   P     kịch bản đã chuẩn bị: N nút, T0 (ma trận thời gian đi gốc, ms), binMs (độ dài một khung giờ),
+//         physFactor / snapOf (hệ số kẹt xe thật và "ảnh chụp" thời gian đi mà bộ điều phối nhìn thấy), snapHash,
+//         reqs (khách, xếp theo giờ đến), fleet (xe), dwell (thời gian dừng mỗi điểm), drainTimerMs, clockGuardMs.
+//   opts  arm (nhánh quyết định thật), shadowArms (nhánh bóng, chỉ chấm lại trên cùng tập phương án),
+//         pairs (cặp nhánh cần đếm khác biệt), reopt (g2 = chuyển khách đang chờ sang xe khác; g1, dr = sắp xếp lại
+//         trong cùng xe, mặc định tắt), lock (cách khóa giờ đón đã hứa), poolCap (số phương án giữ lại mỗi xe,
+//         RideBound = 100), tieMode / reoptTie (cách chọn khi hòa), forecast (dự báo kẹt xe), sscore (bộ chấm điểm
+//         chia sẻ cho nhánh Shadow), wallBudgetMs (giới hạn thời gian thật), trace.
+// Trả về: { riders, rejected, requests, diag, fleet, shadowDiff, shadowAcceptDiff, pairs, arms, trace, fcCount }.
+// riders là các khách đã được hứa (giờ hứa đầu p0, giờ đón và trả thật, các lần đổi giờ, sổ dời giờ...).
+// Các hàm phụ được xuất ra cho script khác và test: armKey, parseArm, armOf (tên nhánh), admits (luật nhận phương án),
+// charge (ghi sổ), treeSize.
 'use strict';
+
+// Tạo mã phương án (sha256) giống hệt C#, dùng để phân xử khi hai phương án hòa nhau.
 const ID = require('../wf15emu/identity.js');
 
+// Loại điểm dừng của lộ trình: 0 = đón khách, 1 = trả khách.
 const PICK = 0, DROP = 1;
+
+// Trạng thái của một khách: chưa xử lý, vừa được nhận ở lượt này, đã được nhận và chờ xe tới đón, đang trên xe, đã
+// xong, bị từ chối.
 const ST_PENDING = 0, ST_ACCEPTED = 1, ST_WAITING = 2, ST_ONBOARD = 3, ST_DONE = 4, ST_REJECTED = 5;
-const MAX_NEW_REQUESTS = 2;      // maximumNewRequestsPerVehicle
-const MAX_WORK_UNITS = 10000;    // maximumExplorationWorkUnits (diagnostic only)
+
+// Mỗi lần quyết định chỉ xét tối đa 2 khách mới (giống C#: maximumNewRequestsPerVehicle).
+const MAX_NEW_REQUESTS = 2;
+
+// Trần "khối lượng việc" sinh phương án của C#. Ở đây chỉ để đếm chẩn đoán (diag.workCapHits), không cắt bớt phương án.
+const MAX_WORK_UNITS = 10000;
+
+// Mã số của từng loại nhánh (luật hứa giờ), để so nhanh trong admits.
+// Các họ nhánh: U = không giới hạn; RC, NC, OC, PS, DLHZ, DLS, RR = hạn mức cố định B; EO, EOHZ, RCE, NCE, OCE = hạn
+// mức riêng của từng khách, B = alpha x slk (slk = độ dư của giờ trả lúc khách được hứa lần đầu); SHF, SHHZ, SHRC, SHNC
+// = nhánh Shadow, hạn mức bSH tính từ điểm chia sẻ của khách. FZ = RC với B = 0.
+// Hậu tố HZ = thêm "sàn giữ nguyên lộ trình" (Hoerl-Zwick): luôn được giữ giờ trả của lộ trình hiện tại dù nó đã muộn
+// hơn hạn mức.
 const ARM_CODES = { U: 0, RC: 1, PS: 2, DLHZ: 3, DLS: 4, NC: 5, OC: 6, RR: 7, FZ: 1, EO: 8, EOHZ: 9, RCE: 10, NCE: 11, OCE: 12, SHF: 13, SHHZ: 14, SHRC: 15, SHNC: 16 };
-// wf15: Elmi et al. 2026 Shadow Control. At the first promise every rider gets a shareability score sS (opts.sscore.score) and
-// a frozen class aSH = opts.sscore.classOf(r) (0 guaranteed | 1 allowed); budget bSH = round(aSH * slk). SHF = strict deadline
-// p <= p0 + bSH (forced vehicles as EO), SHHZ = Hoerl-Zwick floor, SHRC = Rule C ledger, SHNC = net ledger, all with bSH.
-// wf13: Elmi et al. 2026 per-rider allowance B_r = round(alpha * slk_r), slk_r = residual drop slack at the first promise
-// (pk0 + maxRide - p0). EO = Ordinary Control as a deadline p <= p0 + B_r (strict, forced vehicles as DLS); EOHZ adds the
-// Hoerl-Zwick keep-route floor; RCE = Rule C ledger with the same B_r; NCE = net ledger (refunds) with the same B_r.
+
+// Hạn mức dời giờ riêng của một khách theo kiểu Elmi: alpha x slk, làm tròn ms.
 const brOf = (A, r) => Math.round(A.alpha * r.slk);
 
+// Tên ngắn của một nhánh, dùng làm khóa trong kết quả. Ví dụ EOHZ35 (alpha 35%), RC60 (B 60 giây), SHRC71 (x 71%).
 function armKey(a) {
   if (a.key) return a.key;
   if (a.name === 'U') return 'U';
   if (a.name === 'FZ') return 'FZ';
   if (a.name === 'RR') return `RR${a.rho}_${a.B / 1000}`;
   if (a.alpha !== undefined) return a.name + Math.round(a.alpha * 100);
-  if (a.x !== undefined) return a.name + Math.round(a.x * 100);          // wf15 Shadow arms: x in integer percent
+  if (a.x !== undefined) return a.name + Math.round(a.x * 100);
   return a.name + a.B / 1000;
 }
+
+// Ngược lại của armKey: đọc tên như "RCE35" thành cấu hình nhánh { key, name, alpha / x / B, ... }.
 function parseArm(key) {
   if (key === 'U') return { key, name: 'U', B: 0 };
   if (key === 'FZ') return { key, name: 'FZ', B: 0 };
@@ -58,99 +67,159 @@ function parseArm(key) {
   if (m) return { key, name: 'RR', rho: Number(m[1]), B: Number(m[2]) * 1000 };
   m = /^(EOHZ|EO|RCE|NCE|OCE)([0-9]+)$/.exec(key);
   if (m) return { key, name: m[1], alpha: Number(m[2]) / 100, B: 0 };
-  m = /^(SHHZ|SHRC|SHNC|SHF)([0-9]+)$/.exec(key);                       // wf15 Shadow arms (x = guaranteed share in %)
+  m = /^(SHHZ|SHRC|SHNC|SHF)([0-9]+)$/.exec(key);
   if (m) return { key, name: m[1], x: Number(m[2]) / 100, B: 0 };
   m = /^(RC|PS|DLHZ|DLS|NC|OC)(\d+)$/.exec(key);
   if (!m) throw new Error('bad arm key ' + key);
   return { key, name: m[1], B: Number(m[2]) * 1000 };
 }
 
-// Admission of a candidate drop ETA p for one promised rider (ledger fields Labs/net/pos/neg, p0) under arm A, given the
-// keep-route re-projection e (c = p - e). Pure; also used by tests/run_tests.js.
+// Luật nhận phương án: với khách r đã được hứa, giờ trả mới p có được nhánh A chấp nhận không.
+// e = giờ trả nếu giữ nguyên lộ trình hiện tại, c = p - e là mức dời do quyết định. Sổ của khách: Labs = tổng |dời|,
+// net = tổng dời ròng, pos = tổng dời muộn, neg = tổng dời sớm, p0 = giờ hứa đầu.
 function admits(A, r, p, e) {
   const c = p - e;
   switch (A.code) {
-    case 0: return true;                                                  // U
-    case 1: return r.Labs + Math.abs(c) <= A.B;                           // RC (FZ: B = 0)
-    case 2: return Math.abs(c) <= A.B;                                    // PS
-    case 3: return p <= Math.max(r.p0 + A.B, e);                          // DL-HZ
-    case 4: return p <= r.p0 + A.B;                                       // DL-strict (recovery handled per vehicle)
-    case 5: return r.net + c <= A.B;                                      // NC (refunds)
-    case 6: return r.pos + (c > 0 ? c : 0) <= A.B;                        // OC (only later moves charged)
-    case 7: return r.pos + (c > 0 ? c : 0) + A.rho * (r.neg + (c < 0 ? -c : 0)) <= A.B; // RR_rho
-    case 8: return p <= r.p0 + brOf(A, r);                               // EO (Elmi Ordinary Control, strict deadline)
-    case 9: return p <= Math.max(r.p0 + brOf(A, r), e);                  // EOHZ (Elmi + Hoerl-Zwick floor)
-    case 10: return r.Labs + Math.abs(c) <= brOf(A, r);                  // RCE (Rule C with Elmi's per-rider budget)
-    case 11: return r.net + c <= brOf(A, r);                             // NCE (net ledger with Elmi's budget)
-    case 12: return r.pos + (c > 0 ? c : 0) <= brOf(A, r);              // OCE (only later moves charged, Elmi's budget)
-    case 13: return p <= r.p0 + r.bSH;                                   // wf15 SHF (Shadow Control, strict deadline)
-    case 14: return p <= Math.max(r.p0 + r.bSH, e);                      // wf15 SHHZ (Shadow Control + Hoerl-Zwick floor)
-    case 15: return r.Labs + Math.abs(c) <= r.bSH;                       // wf15 SHRC (Shadow allocation + Rule C ledger)
-    case 16: return r.net + c <= r.bSH;                                  // wf15 SHNC (Shadow allocation + net ledger)
+    case 0: return true;  // U: không giới hạn
+    case 1: return r.Labs + Math.abs(c) <= A.B;  // RC: tổng |dời| đã dùng + lần này <= B
+    case 2: return Math.abs(c) <= A.B;  // PS: mỗi lần dời <= B
+    case 3: return p <= Math.max(r.p0 + A.B, e);  // DLHZ: không muộn quá p0 + B, trừ khi giữ nguyên lộ trình đã muộn hơn (e)
+    case 4: return p <= r.p0 + A.B;  // DLS: không muộn quá p0 + B (chặt)
+    case 5: return r.net + c <= A.B;  // NC: tổng dời ròng (dời sớm được hoàn lại) <= B
+    case 6: return r.pos + (c > 0 ? c : 0) <= A.B;  // OC: chỉ tính các lần dời muộn, tổng <= B
+    case 7: return r.pos + (c > 0 ? c : 0) + A.rho * (r.neg + (c < 0 ? -c : 0)) <= A.B;  // RR: dời muộn + rho x dời sớm <= B
+    case 8: return p <= r.p0 + brOf(A, r);  // EO: như DLS, B riêng từng khách (alpha x slk)
+    case 9: return p <= Math.max(r.p0 + brOf(A, r), e);  // EOHZ: như DLHZ, B riêng từng khách
+    case 10: return r.Labs + Math.abs(c) <= brOf(A, r);  // RCE: như RC, B riêng từng khách
+    case 11: return r.net + c <= brOf(A, r);  // NCE: như NC, B riêng từng khách
+    case 12: return r.pos + (c > 0 ? c : 0) <= brOf(A, r);  // OCE: như OC, B riêng từng khách
+    case 13: return p <= r.p0 + r.bSH;  // SHF: như DLS với B = bSH (Shadow)
+    case 14: return p <= Math.max(r.p0 + r.bSH, e);  // SHHZ: như DLHZ với B = bSH
+    case 15: return r.Labs + Math.abs(c) <= r.bSH;  // SHRC: như RC với B = bSH
+    case 16: return r.net + c <= r.bSH;  // SHNC: như NC với B = bSH
     default: throw new Error('arm code');
   }
 }
-// Ledger update after a published revision with dispatch change c.
+
+// Ghi sổ sau khi một lần đổi giờ được công bố: cộng mức dời c vào các sổ Labs, net, pos, neg của khách.
 function charge(r, c) { r.Labs += Math.abs(c); r.net += c; if (c > 0) r.pos += c; else r.neg -= c; }
+
+// Điền đủ giá trị mặc định cho một nhánh: khóa, mã số, B (FZ luôn 0), rho (mặc định 1).
 function armOf(a) { return { ...a, key: armKey(a), code: ARM_CODES[a.name], B: a.name === 'FZ' ? 0 : (a.B || 0), rho: a.rho === undefined ? 1 : a.rho }; }
 
-function treeSize(n, q) { // exploration nodes of one root with n mutable stops and q new requests (wf4 work formula)
+// Ước lượng khối lượng việc của một gốc lộ trình có n điểm dừng sửa được và q khách mới (công thức của C#). Chỉ dùng để
+// chẩn đoán trần việc.
+function treeSize(n, q) {
   const P1 = (n + 1) * (n + 2) / 2, P2 = (n + 3) * (n + 4) / 2;
   return q === 0 ? 1 : q === 1 ? 2 + P1 : 1 + 2 * (1 + P1) + P1 * (1 + P2);
 }
 
+// Chạy mô phỏng một cell từ đầu đến hết rồi trả kết quả (vào / ra xem đầu file).
 function simulate(P, opts = {}) {
+  // ===== KHỞI TẠO: nhánh, tùy chọn, trạng thái khách và xe, bộ đếm =====
+
+  // Lấy từ kịch bản P: số nút, ma trận thời gian đi gốc, danh sách khách, thời gian dừng mỗi điểm.
   const { N, T0, reqs, dwell } = P;
   const BIN = P.binMs;
   const arm0 = opts.arm || { name: 'U', B: 0 };
+
+  // arms[0] là nhánh quyết định thật; các nhánh sau là nhánh bóng, chỉ chấm lại trên cùng tập phương án.
   const arms = [arm0, ...(opts.shadowArms || [])].map(armOf);
   if (arms.length > 30) throw new Error('too many arms');
   for (const a of arms) if (a.code === undefined) throw new Error('unknown arm ' + a.name);
-  // wf15: opts.sscore = { score(ctx), classOf(r) } (Elmi's shareability score; NOT opts.shadowArms = counterfactual arms)
+
+  // Bộ chấm điểm chia sẻ của Shadow: score(ctx) tính điểm S, classOf(r) chia khách thành 0 = được bảo đảm, 1 = được
+  // phép dời giờ.
   const SSC = opts.sscore || null;
   const HAS_SH = arms.some(a => a.code >= 13 && a.code <= 16);
   if (HAS_SH && !SSC) throw new Error('Shadow arms (SHF/SHHZ/SHRC/SHNC) need opts.sscore');
   if (HAS_SH && typeof SSC.classOf !== 'function') throw new Error('Shadow arms need opts.sscore.classOf');
   if (SSC && typeof SSC.score !== 'function') throw new Error('opts.sscore.score must be a function');
-  const TA = arms[0]; // trajectory arm: its allocation gives the co-riders' managed drop headroom in the score (DC-1)
+  const TA = arms[0];
+
+  // Hạn mức dời giờ của một khách theo nhánh quyết định thật (TA), dùng khi chấm điểm chia sẻ để biết khách đi chung
+  // còn dời được bao nhiêu.
   const budgetForScore = j => (TA.code === 0 ? Infinity : (TA.code >= 13 && TA.code <= 16) ? j.bSH : (TA.code >= 8 && TA.code <= 12) ? brOf(TA, j) : TA.B);
+
+  // Vị trí của từng nhánh theo khóa; vị trí này cũng là số bit của nhánh trong mặt nạ (mask) của phương án.
   const armIdx = new Map(arms.map((a, i) => [a.key, i]));
+
+  // Các cặp nhánh cần đếm: trên cùng một trạng thái, bao nhiêu lần hai nhánh lọc phương án, chọn kế hoạch hoặc nhận số
+  // khách khác nhau.
   const pairs = (opts.pairs || []).map(([x, y]) => {
     if (!armIdx.has(x) || !armIdx.has(y)) throw new Error(`pair ${x}/${y} not among arms`);
     return { key: x + '|' + y, i: armIdx.get(x), j: armIdx.get(y), decisions: 0, pruneDiff: 0, selDiff: 0, acceptDiff: 0 };
   });
+
+  // Cài đặt sắp xếp lại: g2 = chuyển khách đang chờ sang xe khác (tối đa g2 khách mỗi xe, tối đa g2Targets xe đích); g1
+  // = đặt lại cặp đón - trả của khách chờ trong cùng xe; dr = dời điểm trả trong cùng xe. Giá trị 0 là tắt.
   const ro = Object.assign({ g1: 0, dr: 0, g2: 0, g2Targets: Infinity, rootPairs: true }, opts.reopt || {});
   const reoptOn = ro.g1 > 0 || ro.dr > 0 || ro.g2 > 0;
+
+  // Cách khóa giờ đón đã hứa: exact = giờ đón dự kiến không được đổi (RideBound); ratchetFloor, ratchet = không được
+  // đón muộn hơn giờ dự kiến (ratchetFloor có thêm mức sàn); none = không khóa.
   const lockMode = opts.lock || 'exact';
   const LOCK = { exact: 0, ratchetFloor: 1, ratchet: 2, none: 3 }[lockMode];
   if (LOCK === undefined) throw new Error('bad lock ' + lockMode);
+
+  // Số phương án tối đa giữ lại cho mỗi xe, kể cả phương án giữ nguyên (RideBound: 100; khi bật sắp xếp lại thì không
+  // giới hạn).
   const poolCap = opts.poolCap !== undefined ? opts.poolCap : (reoptOn ? Infinity : 100);
+
+  // Khi các kế hoạch hòa nhau: ưu tiên kế hoạch ít phải sắp xếp lại lộ trình, rồi mới đến thứ hạng mã.
   const preferKeep = (opts.reoptTie || 'prefer-keep') === 'prefer-keep';
   const nR = reqs.length;
+
+  // Hồ sơ từng khách: trạng thái, xe, giờ hứa đầu (p0, pk0), giờ đang công bố (pubP, pubPk), các sổ dời giờ (Labs, net,
+  // pos, neg), các lần đổi giờ (revs, zs, cs), giờ đón và trả thật (pickup, A), điểm chia sẻ (sS, aSH, bSH).
   const R = reqs.map((q, i) => ({
     i, q, state: ST_PENDING, veh: -1,
     t0: NaN, p0: NaN, pk0: NaN, pubP: NaN, pubPk: NaN, hasPromise: false,
-    Labs: 0, net: 0, pos: 0, neg: 0, slk: NaN,    // ledgers: sum|c|, sum c, sum c+, sum c-; slk = Elmi residual drop slack
+    Labs: 0, net: 0, pos: 0, neg: 0, slk: NaN,
     k: 0, S: 0, M: 0, zs: [], notif: 0, maxPost: 0, revCount: 0, cs: [], revs: [], switches: 0,
     pickup: NaN, A: NaN, latePickup: false,
-    sS: NaN, sSw: NaN, sSd: NaN, sInst: 0, aSH: -1, bSH: NaN, swP: -1, // wf15: shareability score, Shadow class/budget, relocations before the first promise (set once at the first promise)
+    sS: NaN, sSw: NaN, sSd: NaN, sInst: 0, aSH: -1, bSH: NaN, swP: -1,
   }));
+
+  // Trạng thái từng xe: vị trí (đang ở một nút, hoặc đang trên cạnh from -> to và đã đi được phi), lộ trình còn lại
+  // (route), tải (load), thời điểm hết dừng (busyUntil), khách trên xe (onboard), phiên bản kế hoạch, các điểm đã đi
+  // qua (executed), quãng đường đã chạy (moveMs, loadedMoveMs).
   const V = P.fleet.map((f, vi) => ({ vi, id: f.id, idStr: P.vehIdStr[vi], cap: f.capacity, pos: { node: f.node, from: -1, to: -1, phi: 0 }, route: [], load: 0, busyUntil: -Infinity, onboard: [], planVersion: 0, executed: [], moveMs: 0, loadedMoveMs: 0 }));
+
+  // Thứ tự xe theo mã chuỗi, dùng khi hòa để so mã phương án lần lượt từng xe.
   const vehOrder = V.slice().sort((a, b) => (a.idStr < b.idStr ? -1 : 1));
+
+  // Các bộ đếm chẩn đoán: số lần quyết định, số lần chạm trần việc hoặc trần phương án, số phương án, số lần hòa, số
+  // lần chuyển khách...
   const diag = { decisions: 0, genDecisions: 0, workCapHits: 0, workCapHitsBase: 0, vehDecisions: 0, poolCapHits: 0, poolOver100: 0, maxSuffix: 0, microsteps: 0, deferred: 0, forcedVehicleDecisions: 0, tieDecisions: 0, tieBreaksByIdentity: 0, relocations: 0, reoptChosen: 0, reoptChosenG1: 0, reoptChosenDR: 0, candidates: 0, roots: 0, maxPool: 0, rootOnly: 0, rootOnlyLockOk: 0, rootOnlyCheaper: 0, rootOnlyCheaperLockOk: 0 };
+
+  // Đếm số lần mỗi nhánh bóng chọn kế hoạch khác, hoặc nhận số khách khác, so với nhánh quyết định thật.
   const shadowDiff = {}, shadowAcceptDiff = {};
+
+  // Nhật ký từng quyết định (chỉ ghi khi bật opts.trace).
   const trace = opts.trace ? [] : null;
+
+  // Hệ số kẹt xe thật (vật lý) của khung giờ bin khi xe xuất phát từ nút from.
   const physF = (bin, from) => P.physFactor(bin, from);
-  // optional per-bin physical matrix (scenario travel.closure = shortest-path); otherwise T0 x factor, evaluated in the
-  // same floating-point order as wf4/sim/sim.js (exactness)
+
+  // Nếu kịch bản có ma trận thời gian đi thật theo từng khung giờ thì dùng nó; không thì lấy T0 x hệ số kẹt xe (giữ
+  // đúng thứ tự phép tính của bản gốc để kết quả khớp từng bit).
   const PM = P.physMat ? b => P.physMat(b) : null;
+
+  // Khung giờ (bin) chứa thời điểm t.
   const binOf = t => Math.floor(t / BIN);
-  // wf7 closed-loop forecast: opts.forecast = { prof: absolute factor profile per sim bin (held after the last), clipPickup }.
-  // The Runner integrates every projected leg along weight(b) = 1 in the bin of "now" (fb0), prof[b]/prof[fb0] after
-  // (promise_stretch.stretch semantics) instead of holding the current snapshot flat. Unset = exact RideBound (time + w).
+
+  // Dự báo kẹt xe vòng kín: khi bật, bộ điều phối tính mỗi chặng theo hệ số dự báo của các khung giờ sau, thay vì giữ
+  // nguyên "ảnh chụp" hiện tại. prof = hồ sơ hệ số theo từng khung.
   const FC = opts.forecast || null;
   const fprof = FC ? FC.prof : null, fH = FC ? FC.prof.length - 1 : 0;
+
+  // fb0, fl0: khung giờ và hệ số dự báo tại thời điểm đang quyết định (được đặt lại ở đầu mỗi lần decide).
   let fb0 = 0, fl0 = 1;
+
+  // legF(time, w): giờ đến sau một chặng cần w ms (theo ảnh chụp) bắt đầu lúc time. Đi qua từng khung giờ: khung sau đi
+  // chậm hay nhanh hơn theo tỷ số hệ số dự báo so với khung hiện tại. Làm tròn ms từng chặng vì SimTime của RideBound
+  // là số nguyên ms.
   const legF = FC ? (time, w) => {
     if (w <= 0) return time + w;
     let tt = time, rem = w;
@@ -158,15 +227,22 @@ function simulate(P, opts = {}) {
       const b = Math.floor(tt / BIN);
       const wt = b === fb0 ? 1 : fprof[Math.min(b, fH)] / fl0;
       const seg = (b + 1) * BIN - tt, cov = seg / wt;
-      if (cov >= rem) return Math.round(tt + rem * wt); // ADR-089 adapter-CL: integer ms per leg (RideBound SimTime), ties up
+      if (cov >= rem) return Math.round(tt + rem * wt);
       rem -= cov; tt = (b + 1) * BIN;
     }
     throw new Error('legF did not converge');
   } : null;
+
+  // clipPk: cắt giờ đón công bố, không cho vượt hạn đón muộn nhất (latest) của khách.
   const clipPk = !!(FC && FC.clipPickup);
+
+  // fcCount: đếm số lần giờ đón dự báo vượt hạn (lúc hứa đầu / lúc đổi giờ) và số lần bị cắt.
   const fcCount = { quoteBeyondInitial: 0, quoteBeyondRevision: 0, clippedInitial: 0, clippedRevision: 0 };
 
-  // ---------------------------------------------------------------- physical motion (FleetPy side; FIFO across bins)
+  // ===== XE CHẠY THẬT (phía FleetPy, thời gian đi đổi theo khung giờ) =====
+
+  // Còn bao lâu nữa xe v tới "mốc" kế tiếp: hết thời gian dừng, hoặc tới điểm dừng đầu của lộ trình. Xe rảnh thì trả
+  // Infinity.
   function timeToNextBoundary(v, t) {
     if (v.busyUntil > t + 1e-9) return v.busyUntil - t;
     if (v.route.length === 0) return Infinity;
@@ -182,6 +258,9 @@ function simulate(P, opts = {}) {
     const rem = (1 - p.phi) * T0[p.from * N + p.to] * physF(b, p.from);
     return rem + (p.to === s ? 0 : T0[p.to * N + s] * physF(b, p.to));
   }
+
+  // Xử lý các điểm dừng mà xe đang đứng ngay tại nút: đón khách (khách lên xe, ghi giờ đón, đánh dấu nếu đón muộn quá
+  // hạn) hoặc trả khách (ghi giờ đến A), rồi bắt đầu thời gian dừng dwell.
   function processStops(v, t) {
     while (v.route.length && v.pos.from < 0 && v.route[0].node === v.pos.node && !(v.busyUntil > t + 1e-9)) {
       const s = v.route.shift();
@@ -196,6 +275,9 @@ function simulate(P, opts = {}) {
       if (dwell > 0) v.busyUntil = t + dwell;
     }
   }
+
+  // Cho xe v chạy thật từ thời điểm t đến tn theo thời gian đi vật lý: cập nhật vị trí (phi), cộng quãng đường chạy,
+  // tới điểm dừng thì gọi processStops. Báo lỗi nếu chạy lố điểm dừng.
   function advance(v, t, tn) {
     let dt = tn - t;
     const b = binOf(t);
@@ -231,7 +313,10 @@ function simulate(P, opts = {}) {
     if (dt > 1e-9) { p.from = at; p.to = s; p.phi = dt / full2; p.node = -1; v.moveMs += dt; if (v.load) v.loadedMoveMs += dt; }
   }
 
-  // ---------------------------------------------------------------- Runner view
+  // ===== GÓC NHÌN CỦA BỘ ĐIỀU PHỐI (Runner) =====
+
+  // Điểm xuất phát mà bộ điều phối "thấy" của xe v lúc tEval: đang dừng thì tính hết thời gian dừng; đang giữa hai nút
+  // thì coi như vừa tới nút kế (cộng phần cạnh còn lại theo ảnh chụp snap, làm tròn lên ms).
   function startOf(v, tEval, snap) {
     const p = v.pos;
     let node, time = tEval;
@@ -252,8 +337,11 @@ function simulate(P, opts = {}) {
     return { node, time };
   }
 
+  // Bộ đệm dùng chung: giờ đón (tmpPk) và giờ trả (tmpDr) của từng khách do project hoặc evalCand vừa chiếu.
   const tmpPk = new Float64Array(nR), tmpDr = new Float64Array(nR);
-  // non-strict projection of a stop list (kept routes, publications, retention profiles)
+
+  // Chiếu giờ đến từng điểm dừng của một lộ trình, không kiểm tra ràng buộc. Ghi vào tmpPk, tmpDr và trả giờ hoàn
+  // thành. Dùng cho lộ trình giữ nguyên, công bố giờ và hồ sơ giữ phương án.
   function project(v, stops, st, snap) {
     let time = st.time, cur = st.node;
     for (let k = 0; k < stops.length; k++) {
@@ -268,12 +356,19 @@ function simulate(P, opts = {}) {
     return time;
   }
 
-  // strict evaluation of a changed candidate: -1 if physically/contractually infeasible; else completion time, with
-  // EV.lockOk (pickup-lock regime, arm independent), the promised riders' drops (dropR/dropP, EV.nd) and EV.slack.
+  // EV: kết quả phụ của lần evalCand gần nhất: lockOk (khóa giờ đón đã hứa có giữ được không), nd (số điểm trả của
+  // khách đã hứa), slack.
   const EV = { lockOk: true, nd: 0, slack: null };
+
+  // dropR, dropP: các khách đã hứa và giờ trả mới của họ trong phương án vừa chấm (gateMask dùng). localSlack, waitArr:
+  // bộ đệm tính slack.
   const dropR = new Int32Array(4096), dropP = new Float64Array(4096);
   const localSlack = [], waitArr = [];
-  let ePk, eDr; // set per decision
+  let ePk, eDr;
+
+  // Kiểm tra chặt một phương án (lộ trình mới) của xe v. Trả -1 nếu vi phạm ràng buộc cứng (đón quá hạn latest, quá
+  // tải, ngồi xe quá maxRide); không thì trả giờ hoàn thành. Đồng thời ghi vào EV: lockOk, giờ trả của khách đã hứa
+  // (dropR, dropP, nd) và slack.
   function evalCand(v, stops, st, snap, wantSlack) {
     let time = st.time, cur = st.node, load = v.load, lockOk = true, nd = 0;
     const len = stops.length;
@@ -308,7 +403,10 @@ function simulate(P, opts = {}) {
       cur = s.node;
     }
     EV.lockOk = lockOk; EV.nd = nd;
-    if (wantSlack) { // ForwardSlackProfile.cs:198-235
+
+    // Độ dư (slack) của phương án, tính từ cuối về đầu: mỗi điểm dừng còn dư bao nhiêu ms trước khi vi phạm hạn (giống
+    // ForwardSlackProfile của C#). Dùng để xếp hạng khi phải giữ bớt phương án.
+    if (wantSlack) {
       let cert = null;
       for (let k = len - 1; k >= 0; k--) {
         const prop = cert === null ? null : waitArr[k] + cert;
@@ -318,7 +416,10 @@ function simulate(P, opts = {}) {
     } else EV.slack = null;
     return time;
   }
-  function gateMask() { // arms passing for the drops recorded by the last evalCand
+
+  // Mặt nạ bit cho phương án vừa chấm bằng evalCand: bit thứ ai = 1 nếu nhánh ai nhận phương án (khóa giờ đón giữ được
+  // và mọi giờ trả của khách đã hứa qua luật admits).
+  function gateMask() {
     if (!EV.lockOk) return 0;
     let mask = 0;
     for (let ai = 0; ai < arms.length; ai++) {
@@ -332,28 +433,44 @@ function simulate(P, opts = {}) {
     return mask;
   }
 
+  // ePk, eDr: giờ đón và trả của mỗi khách nếu giữ nguyên lộ trình (e, chụp ở đầu mỗi lần decide). pPk, pDr: giờ sau
+  // khi áp kế hoạch (p).
   ePk = new Float64Array(nR).fill(NaN); eDr = new Float64Array(nR).fill(NaN);
   const pPk = new Float64Array(nR).fill(NaN), pDr = new Float64Array(nR).fill(NaN);
 
+  // Mã phương án giống C# (từ xe, giờ, ảnh chụp mạng, phiên bản kế hoạch, các khách mới, các điểm đã đi và lộ trình),
+  // dùng để phân xử khi hòa. isNoOp = phương án giữ nguyên.
   function candId(vi, stops, isNoOp, add, tEval) {
     const v = V[vi];
     return ID.candidateId(v.idStr, tEval, P.snapHash(binOf(tEval)), isNoOp ? v.planVersion : v.planVersion + 1,
       v.executed.length, add.map(ri => R[ri].q.rq), v.executed, stops);
   }
 
-  // CandidatePortfolioRetainer service-set-stability-portfolio-v1 (as in wf4/sim/sim.js)
+  // ===== SINH VÀ GIỮ PHƯƠNG ÁN =====
+
+  // Khi một xe có quá nhiều phương án (hơn poolCap), giữ lại tối đa poolCap - 1 phương án theo cách của
+  // CandidatePortfolioRetainer: xếp hạng, rồi theo từng nhóm khách chọn phương án đầu bảng và phương án ít xáo trộn lộ
+  // trình nhất.
   function retainPortfolio(v, pool, st, snap, tEval) {
+    // Mã phương án (tính khi cần rồi nhớ lại).
     const idOf = c => (c.id || (c.id = candId(v.vi, c.route, false, c.add, tEval)));
+
+    // Xếp hạng: nhiều khách hơn trước, rồi chi phí thấp hơn, rồi độ dư (slack) lớn hơn, cuối cùng theo mã phương án.
     const rankCmp = (a, b) => (b.add.length - a.add.length) || (a.cost - b.cost)
       || ((a.slack === null ? 0 : 1) - (b.slack === null ? 0 : 1)) || ((b.slack || 0) - (a.slack || 0))
       || (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0);
     const ranked = pool.slice().sort(rankCmp);
     ranked.forEach((c, i) => { c.rank = i; });
+
+    // Lộ trình hiện tại làm mốc: ghi giờ bắt đầu từng điểm dừng để đo mỗi phương án làm xáo trộn bao nhiêu.
     const baseStops = v.route;
     project(v, baseStops, st, snap);
     const baseStart = new Map();
     baseStops.forEach(s => baseStart.set(s.sid, s.kind === PICK ? tmpPk[s.r] : tmpDr[s.r]));
     const baseIds = new Set(baseStops.map(s => s.sid));
+
+    // Hồ sơ xáo trộn của một phương án (càng nhỏ càng ít xáo trộn): [-số điểm đầu lộ trình giữ nguyên, số điểm đón chèn
+    // trước, mức dời giờ lớn nhất, tổng dời giờ, số điểm bị dời, số điểm chèn trước].
     const profileOf = c => {
       if (c.prof) return c.prof;
       let prefix = 0;
@@ -367,7 +484,7 @@ function simulate(P, opts = {}) {
       project(v, c.route, st, snap);
       let maxShift = 0, totShift = 0, shifted = 0;
       for (const s of baseStops) {
-        if (!c.route.includes(s)) continue; // G2 donor routes lack the relocated rider's stops
+        if (!c.route.includes(s)) continue;
         const after = s.kind === PICK ? tmpPk[s.r] : tmpDr[s.r];
         const sh = Math.abs(baseStart.get(s.sid) - after);
         if (sh > maxShift) maxShift = sh;
@@ -375,10 +492,17 @@ function simulate(P, opts = {}) {
       }
       return (c.prof = [-prefix, insBeforePick, maxShift, totShift, shifted, insBeforeStops]);
     };
+
+    // So hai phương án theo hồ sơ xáo trộn, hòa thì theo thứ hạng.
     const profCmp = (a, b) => { const x = profileOf(a), y = profileOf(b); for (let i = 0; i < 6; i++) if (x[i] !== y[i]) return x[i] - y[i]; return a.rank - b.rank; };
+
+    // Số chỗ giữ lại là poolCap - 1 (một chỗ dành cho phương án giữ nguyên).
     const slots = poolCap - 1;
     const kept = [], keptSet = new Set();
     const add = c => { if (kept.length < slots && !keptSet.has(c)) { keptSet.add(c); kept.push(c); } };
+
+    // Giữ theo từng bậc số khách nhận (nhiều khách trước): mỗi nhóm cùng tập khách lấy phương án đầu bảng, rồi phương
+    // án ít xáo trộn nhất, rồi bổ sung theo thứ hạng cho đủ chỗ.
     const tiers = [...new Set(ranked.map(c => c.add.length))].sort((a, b) => b - a);
     for (const tier of tiers) {
       const members = ranked.filter(c => c.add.length === tier);
@@ -393,6 +517,7 @@ function simulate(P, opts = {}) {
     return kept;
   }
 
+  // Mọi cách chèn cặp điểm đón sp và trả sd vào lộ trình src (đón trước trả), giữ nguyên thứ tự các điểm cũ.
   function insertionsOf(src, sp, sd) {
     const len = src.length, res = [];
     for (let i = 0; i <= len; i++) {
@@ -405,15 +530,24 @@ function simulate(P, opts = {}) {
     }
     return res;
   }
+
+  // Vân tay của lộ trình (nối mã các điểm dừng), dùng để loại phương án trùng.
   const fpOf = route => { let s = ''; for (const x of route) s += x.code + ','; return s; };
+
+  // Hai lộ trình giống hệt nhau (cùng các điểm dừng, cùng thứ tự).
   const sameRoute = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-  // re-optimization roots of one vehicle (B4 = G1 semantics: WaitingIncumbentRepairSeedBuilder.cs)
+  // Các "gốc" lộ trình thay thế của xe v khi bật sắp xếp lại (g1, dr), ngoài gốc giữ nguyên. Mỗi gốc cũng được chèn
+  // khách mới như gốc thường.
   function reoptRoots(v) {
     const roots = [];
     const seen = new Set([fpOf(v.route)]);
+
+    // push: thêm một gốc nếu lộ trình đó chưa có (so bằng vân tay).
     const push = (route, rep) => { const fp = fpOf(route); if (seen.has(fp)) return; seen.add(fp); roots.push({ route, rep }); };
     const route = v.route;
+
+    // g1: với mỗi khách đã nhận nhưng chưa được đón của xe: gỡ khách khỏi lộ trình rồi chèn lại ở mọi vị trí.
     if (ro.g1 > 0) {
       const elig = [];
       route.forEach((s, idx) => { if (s.kind === PICK) { const r = R[s.r]; if ((r.state === ST_ACCEPTED || r.state === ST_WAITING) && r.veh === v.vi) elig.push({ ri: s.r, idx }); } });
@@ -424,6 +558,8 @@ function simulate(P, opts = {}) {
         for (const cand of insertionsOf(without, q.stopP, q.stopD)) if (!sameRoute(cand, route)) push(cand, { type: 'G1', ri });
       }
     }
+
+    // dr: với mỗi điểm trả trong lộ trình: dời điểm trả sang các vị trí khác sau điểm đón.
     if (ro.dr > 0) {
       const elig = [];
       route.forEach((s, idx) => { if (s.kind === DROP) elig.push({ ri: s.r, idx }); });
@@ -431,7 +567,7 @@ function simulate(P, opts = {}) {
       for (const { ri } of elig.slice(0, ro.dr)) {
         const sd = R[ri].q.stopD;
         const without = route.filter(s => s !== sd);
-        const pIdx = without.indexOf(R[ri].q.stopP); // -1 when onboard
+        const pIdx = without.indexOf(R[ri].q.stopP);
         for (let pos = pIdx + 1; pos <= without.length; pos++) {
           const cand = without.slice(0, pos).concat([sd], without.slice(pos));
           if (!sameRoute(cand, route)) push(cand, { type: 'DR', ri });
@@ -441,15 +577,28 @@ function simulate(P, opts = {}) {
     return roots;
   }
 
+  // Khóa nhóm phương án theo khách nhận thêm: "-" = không nhận ai (giữ nguyên), "0" = khách thứ nhất, "1" = khách thứ
+  // hai, "01" = cả hai.
   const keyOfAdd = (add, Q) => (add.length === 0 ? '-' : add.length === 2 ? '01' : (add[0] === Q[0].i ? '0' : '1'));
+
+  // Bộ đếm mã nội bộ (uid) của phương án, khác với mã băm candId.
   let uidCounter = 0;
 
+  // ===== MỘT LẦN RA QUYẾT ĐỊNH ĐIỀU PHỐI =====
+
+  // Một lần quyết định tại thời điểm t (tương đương một vòng DispatchStep của RideBound). Các bước: chụp trạng thái,
+  // chọn tối đa 2 khách chờ, sinh phương án cho từng xe (và G2), chọn kế hoạch cho từng nhánh, áp kế hoạch của nhánh
+  // quyết định thật, công bố lại giờ cho khách đã hứa, rồi mở lời hứa đầu cho khách được nhận ở vòng trước (toOpen).
+  // Trả về các khách vừa được nhận ở vòng này.
   function decide(t, toOpen) {
     diag.decisions++;
     const tEval = Math.round(t);
     const bin = binOf(t);
     const snap = P.snapOf(bin);
     if (FC) { fb0 = bin; fl0 = fprof[Math.min(bin, fH)]; }
+
+    // Chụp trạng thái từng xe: điểm xuất phát (starts), giờ đón và trả dự kiến nếu giữ nguyên lộ trình (ePk, eDr), chi
+    // phí giữ nguyên (keepCost = thời gian hoàn thành lộ trình hiện tại - tEval).
     const starts = [], keepCost = [];
     for (const v of V) {
       const st = startOf(v, tEval, snap);
@@ -459,21 +608,39 @@ function simulate(P, opts = {}) {
       for (const s of v.route) { if (s.kind === PICK) ePk[s.r] = tmpPk[s.r]; else eDr[s.r] = tmpDr[s.r]; }
       for (const ri of v.onboard) ePk[ri] = R[ri].pickup;
     }
+
+    // Chọn tối đa 2 khách đang chờ để xét (đã đến, chưa xử lý): hạn đón muộn nhất sớm hơn trước, rồi giờ đến, rồi mã.
     const pending = [];
     for (const r of R) if (r.state === ST_PENDING && r.q.arrival <= tEval) pending.push(r);
     pending.sort((a, b) => a.q.latest - b.q.latest || a.q.arrival - b.q.arrival || (a.q.rq < b.q.rq ? -1 : 1));
     const Q = pending.slice(0, MAX_NEW_REQUESTS);
+
+    // chosenRoutes: phương án đã chọn cho từng xe (null = giữ nguyên). accepted: các khách được nhận. reloc: lần chuyển
+    // khách G2 được chọn (nếu có).
     let chosenRoutes = V.map(() => null);
     const accepted = [];
     let reloc = null;
+
+    // Chỉ sinh phương án và chọn kế hoạch khi có khách mới hoặc đang bật sắp xếp lại.
     if (Q.length || reoptOn) {
       if (Q.length) diag.genDecisions++;
+
+      // Chỉ tính slack khi có giới hạn số phương án giữ lại (slack dùng để xếp hạng lúc cắt bớt).
       const wantSlack = poolCap !== Infinity;
+
+      // forced[nhánh][xe] = xe bị "ép" giữ nguyên lộ trình. Với nhánh có hạn giờ chặt (DLS, EO, SHF), xe có khách đã
+      // hứa mà giờ trả dự kiến đã trễ hơn p0 + hạn mức thì không được nhận thêm hay đổi gì.
       const forced = arms.map(A => V.map(v => (A.code === 4 || A.code === 8 || A.code === 13) && v.route.some(s => s.kind === DROP && R[s.r].hasPromise && eDr[s.r] > R[s.r].p0 + (A.code === 8 ? brOf(A, R[s.r]) : A.code === 13 ? R[s.r].bSH : A.B))));
+
+      // Phương án "giữ nguyên lộ trình" của từng xe (mask = -1: mọi nhánh đều nhận).
       const NOOP = V.map(v => ({ uid: -1 - v.vi, vi: v.vi, noop: true, route: v.route, add: [], rep: null, cost: keepCost[v.vi], mask: -1 }));
-      // ---------------- candidate generation per vehicle
       const pools = [];
+
+      // expandRoot: từ một lộ trình gốc của xe v, sinh các phương án chèn khách: từng khách một (đơn), rồi chèn khách
+      // thứ hai vào phương án đơn của khách thứ nhất (đôi, nếu allowPairs). Kết quả đẩy vào out.
       const expandRoot = (v, root, st, out, seen, allowPairs) => {
+        // mk: chấm một lộ trình ứng viên bằng evalCand. Bỏ nếu trùng (seen) hoặc vi phạm ràng buộc cứng; không thì tạo
+        // phương án { route, add (khách nhận thêm), cost, slack, mask (nhánh nào nhận) }.
         const mk = (route, add) => {
           if (seen) { const fp = fpOf(route); if (seen.has(fp)) return null; seen.add(fp); }
           const end = evalCand(v, route, st, snap, wantSlack);
@@ -494,6 +661,8 @@ function simulate(P, opts = {}) {
         }
       };
       for (const v of V) {
+        // Với mỗi xe: sinh phương án từ lộ trình hiện tại và từ các gốc sắp xếp lại; đếm khối lượng việc (chẩn đoán);
+        // nếu quá poolCap thì giữ bớt bằng retainPortfolio.
         const st = starts[v.vi];
         const n = v.route.length;
         if (n > diag.maxSuffix) diag.maxSuffix = n;
@@ -516,7 +685,10 @@ function simulate(P, opts = {}) {
         if (pool.length + 1 > poolCap) { diag.poolCapHits++; kept = retainPortfolio(v, pool, st, snap, tEval); }
         pools.push(kept);
       }
-      // ---------------- G2: move one waiting rider w from vehicle a to vehicle b
+
+      // G2: chuyển một khách đang chờ w từ xe a sang xe b. Với mỗi (a, w) đủ điều kiện: aC = phương án của xe a sau khi
+      // bỏ w (phải có ít nhất phương án không nhận thêm khách), bC = các phương án chèn w vào xe b (chỉ g2Targets xe
+      // gần điểm đón nhất).
       const relocs = [];
       if (ro.g2 > 0) {
         for (const a of V) {
@@ -528,7 +700,7 @@ function simulate(P, opts = {}) {
             const rootA = { route: a.route.filter(s => s.r !== ri), rep: { type: 'G2from', ri } };
             const aC = [];
             expandRoot(a, rootA, starts[a.vi], aC, null, ro.rootPairs);
-            if (!aC.length || aC[0].add.length !== 0) continue; // donor route itself infeasible (strict) -> no relocation
+            if (!aC.length || aC[0].add.length !== 0) continue;
             let targets = V.filter(b => b !== a);
             if (targets.length > ro.g2Targets) {
               const sn = starts.map(s => s.node);
@@ -550,18 +722,26 @@ function simulate(P, opts = {}) {
           }
         }
       }
-      // ---------------- selection per arm (cost-first: max accepted count, min sum of operational cost, tie-break)
+
+      // ===== CHỌN KẾ HOẠCH CHO TỪNG NHÁNH (nhận nhiều khách nhất, rồi chi phí nhỏ nhất, hòa thì theo mã) =====
+
+      // addBest: giữ theo từng khóa các phương án rẻ nhất (cùng chi phí thì giữ cả danh sách để phân xử hòa sau).
       const addBest = (obj, key, c) => {
         const cur = obj[key];
         if (!cur || c.cost < cur.cost) obj[key] = { cost: c.cost, list: [c] };
         else if (c.cost === cur.cost) cur.list.push(c);
       };
       const idCache = new Map();
+
+      // Mã phương án (nhớ lại để khỏi tính lại); phương án giữ nguyên có mã riêng.
       const idOfCand = c => {
         if (c.noop) { if (!idCache.has(c.uid)) idCache.set(c.uid, candId(c.vi, V[c.vi].route, true, [], tEval)); return idCache.get(c.uid); }
         if (!c.id) c.id = candId(c.vi, c.route, false, c.add, tEval);
         return c.id;
       };
+
+      // pickFrom: trong các phương án hòa nhau của một mục, chọn một. Khi bật sắp xếp lại thì ưu tiên phương án không
+      // sắp xếp lại; sau đó lấy mã nhỏ nhất (hoặc phần tử đầu nếu tieMode = "index").
       const pickFrom = entry => {
         if (entry.pick) return entry.pick;
         let list = entry.list;
@@ -571,36 +751,59 @@ function simulate(P, opts = {}) {
         for (const c of list) if (best === null || idOfCand(c) < idOfCand(best)) best = c;
         return (entry.pick = best);
       };
+
+      // selectPlan(ai): chọn kế hoạch cho cả đội theo nhánh thứ ai: nhận nhiều khách nhất, rồi tổng chi phí nhỏ nhất.
+      // Thay cho bộ giải OR-Tools bằng cách liệt kê (chỉ có tối đa 2 khách mới): một xe nhận 1 hoặc cả 2 khách, hoặc
+      // hai xe mỗi xe nhận một khách, có thể kèm một lần chuyển khách G2. countTies = có đếm số lần hòa vào diag hay
+      // không.
       const selectPlan = (ai, countTies) => {
         const bit = 1 << ai;
         const fz = forced[ai];
+
+        // bl[xe][khóa] = phương án rẻ nhất của xe cho từng nhóm khách nhận ("-" giữ nguyên, "0", "1", "01"), chỉ tính
+        // các phương án mà nhánh này nhận (mask). Xe bị ép chỉ có phương án giữ nguyên.
         const bl = V.map(v => {
           const o = { '-': { cost: keepCost[v.vi], list: [NOOP[v.vi]] } };
           if (fz[v.vi]) return o;
           for (const c of pools[v.vi]) if (c.mask & bit) addBest(o, keyOfAdd(c.add, Q), c);
           return o;
         });
+
+        // base = tổng chi phí khi mọi xe giữ nguyên. Chi phí một kế hoạch = base cộng chênh lệch của các xe thay đổi.
         let base = 0;
         for (const v of V) base += bl[v.vi]['-'].cost;
         let bestCount = 0, bestCost = base, ties = [{ items: [] }];
+
+        // consider: so một kế hoạch với kế hoạch tốt nhất hiện có (nhiều khách hơn, hoặc bằng khách mà rẻ hơn). Bằng
+        // hết thì giữ vào danh sách hòa (ties).
         const consider = (count, cost, plan) => {
           if (count > bestCount || (count === bestCount && cost < bestCost)) { bestCount = count; bestCost = cost; ties = [plan]; }
           else if (count === bestCount && cost === bestCost) ties.push(plan);
         };
+
+        // Các nhóm khách một xe có thể nhận: "0" = khách thứ nhất, "1" = khách thứ hai, "01" = cả hai. sz(key) = số
+        // khách của nhóm.
         const keys = Q.length === 2 ? ['0', '1', '01'] : Q.length === 1 ? ['0'] : [];
         const sz = k => (k === '-' ? 0 : k.length);
+
+        // Trường hợp 1: một xe nhận 1 hoặc cả 2 khách, các xe khác giữ nguyên.
         for (const v of V) for (const key of keys) if (bl[v.vi][key]) consider(sz(key), base - bl[v.vi]['-'].cost + bl[v.vi][key].cost, { items: [[v.vi, bl[v.vi][key]]] });
+
+        // Trường hợp 2: hai xe khác nhau, mỗi xe nhận một trong hai khách.
         if (Q.length === 2) {
           for (const v of V) for (const w of V) {
             if (v === w || !bl[v.vi]['0'] || !bl[w.vi]['1']) continue;
             consider(2, base - bl[v.vi]['-'].cost - bl[w.vi]['-'].cost + bl[v.vi]['0'].cost + bl[w.vi]['1'].cost, { items: [[v.vi, bl[v.vi]['0']], [w.vi, bl[w.vi]['1']]] });
           }
         }
+
+        // Trường hợp 3: có một lần chuyển khách G2 (xe a bỏ khách w, xe b nhận w), cộng thêm các xe khác nhận khách
+        // mới.
         for (const rl of relocs) {
           if (fz[rl.a]) continue;
           const aB = {};
           for (const c of rl.aC) if (c.mask & bit) addBest(aB, keyOfAdd(c.add, Q), c);
-          if (!aB['-']) continue; // the donor route must itself be admissible (a relocation is one atomic move)
+          if (!aB['-']) continue;
           for (const [bvi, list] of rl.bC) {
             if (fz[bvi]) continue;
             const bB = {};
@@ -628,13 +831,17 @@ function simulate(P, opts = {}) {
           }
         }
         if (countTies && ties.length > 1) diag.tieDecisions++;
-        // resolve: chosen candidate per vehicle
+
+        // vecOf: đổi một kế hoạch thành phương án cụ thể của từng xe (xe không có trong kế hoạch thì giữ nguyên).
         const vecOf = plan => {
           const ch = V.map(v => null);
           for (const [vi, entry] of plan.items) ch[vi] = pickFrom(entry);
           for (const v of V) if (!ch[v.vi]) ch[v.vi] = pickFrom(bl[v.vi]['-']);
           return ch;
         };
+
+        // Nhiều kế hoạch hòa nhau thì phân xử: ưu tiên ít sắp xếp lại (nếu bật); rồi so mã phương án theo thứ tự mã xe
+        // - ở xe đầu tiên có hai mã khác nhau, bên mã nhỏ hơn thắng (giống C#).
         let winner = ties[0], wv = vecOf(ties[0]);
         if (ties.length > 1) {
           diag.tieBreaksByIdentity++;
@@ -655,9 +862,14 @@ function simulate(P, opts = {}) {
         }
         return { ch: wv, rel: winner.rel || null, count: bestCount, key: wv.map(c => c.uid).join(',') };
       };
+
+      // Chọn kế hoạch cho mọi nhánh trên cùng tập phương án. plan = kế hoạch của nhánh quyết định thật (nhánh 0); các
+      // nhánh bóng chỉ để so sánh.
       const sel = arms.map((A, ai) => selectPlan(ai, ai === 0));
       const plan = sel[0];
-      // ---------------- state-matched discrimination counters
+
+      // Đếm khác biệt giữa các cặp nhánh trên cùng trạng thái: pruneDiff = hai nhánh lọc khác nhau ít nhất một phương
+      // án; selDiff = chọn kế hoạch khác nhau; acceptDiff = nhận số khách khác nhau.
       if (pairs.length) {
         let any = false;
         for (const p of pools) if (p.length) { any = true; break; }
@@ -678,18 +890,28 @@ function simulate(P, opts = {}) {
           }
         }
       }
+
+      // Đếm số lần mỗi nhánh bóng chọn khác, hoặc nhận số khách khác, nhánh quyết định thật.
       for (let ai = 1; ai < arms.length; ai++) {
         if (sel[ai].key !== plan.key) shadowDiff[arms[ai].key] = (shadowDiff[arms[ai].key] || 0) + 1;
         if (sel[ai].count !== plan.count) shadowAcceptDiff[arms[ai].key] = (shadowAcceptDiff[arms[ai].key] || 0) + 1;
       }
       if (forced[0].some(x => x)) diag.forcedVehicleDecisions += forced[0].filter(x => x).length;
-      // ---------------- apply the trajectory arm's plan
+
+      // ===== ÁP KẾ HOẠCH CỦA NHÁNH QUYẾT ĐỊNH THẬT =====
+
+      // Ghi lại phương án của từng xe, danh sách khách được nhận, các lần sắp xếp lại được chọn và lần chuyển khách G2
+      // (reloc).
       chosenRoutes = plan.ch.map(c => (c.noop ? null : c));
       for (const c of plan.ch) if (!c.noop) for (const ri of c.add) accepted.push(ri);
       for (const c of plan.ch) if (!c.noop && c.rep) { diag.reoptChosen++; if (c.rep.type === 'G1') diag.reoptChosenG1++; if (c.rep.type === 'DR') diag.reoptChosenDR++; }
       reloc = plan.rel;
+
+      // Ghi nhật ký quyết định (khi bật trace).
       if (trace) trace.push({ t: tEval, before: V.map(v => v.route.map(s => (s.kind === PICK ? 'P' : 'D') + ':' + R[s.r].q.rq)), onboard: V.map(v => v.onboard.map(ri => R[ri].q.rq)), Q: Q.map(q => q.q.rq), chosen: plan.ch.map(c => (c.noop ? null : { add: c.add.map(ri => R[ri].q.rq), rep: c.rep ? { type: c.rep.type, rq: R[c.rep.ri].q.rq } : null, route: c.route.map(s => (s.kind === PICK ? 'P' : 'D') + ':' + R[s.r].q.rq) })), rel: reloc ? { rq: R[reloc.w].q.rq, from: V[reloc.a].id, to: V[reloc.b].id } : null, keys: Object.fromEntries(arms.map((A, ai) => [A.key, sel[ai].key])) });
-      // outcomes (RollingCostPolicy.cs:166-221): selected -> accepted; feasible but not selected -> deferred; else rejected
+
+      // Kết quả của khách mới: được chọn thì nhận; có phương án khả thi nhưng không được chọn thì hoãn (deferred);
+      // không có phương án nào khả thi thì từ chối (giống C#).
       const feasible = Q.map(() => false);
       const markFeasible = c => { if (!(c.mask & 1)) return; for (const ri of c.add) { const qi = Q.findIndex(q => q.i === ri); if (qi >= 0) feasible[qi] = true; } };
       for (let vi = 0; vi < V.length; vi++) if (!forced[0][vi]) for (const c of pools[vi]) markFeasible(c);
@@ -700,10 +922,16 @@ function simulate(P, opts = {}) {
         q.state = ST_REJECTED;
       });
     }
+
+    // Ghi kế hoạch vào xe (đổi lộ trình, tăng phiên bản kế hoạch), gán xe cho khách vừa nhận và đổi xe cho khách bị G2
+    // chuyển.
     for (const v of V) { const ch = chosenRoutes[v.vi]; if (ch) { v.route = ch.route.slice(); v.planVersion += 1; } }
     for (const ri of accepted) { R[ri].state = ST_ACCEPTED; R[ri].veh = chosenRoutes.findIndex(c => c && c.add.includes(ri)); }
     if (reloc) { R[reloc.w].veh = reloc.b; R[reloc.w].switches++; diag.relocations++; }
-    // publications for promised riders (CommitmentDecisionValidator.cs:558-597; PromiseDeltaCalculator.cs:63-155)
+
+    // Công bố lại giờ cho các khách đã được hứa: chiếu lại lộ trình mới (pPk, pDr). Nếu giờ đón hoặc trả khác giờ đã
+    // công bố thì ghi một lần đổi giờ vào hồ sơ khách, với ba loại chênh lệch: c = p - e do quyết định (đưa vào sổ hạn
+    // mức), z = p - pubP là cái khách nhìn thấy, x = e - pubP do ngoại cảnh (giữ nguyên lộ trình thì giờ cũng đã đổi).
     for (const v of V) {
       project(v, v.route, starts[v.vi], snap);
       for (const s of v.route) { if (s.kind === PICK) pPk[s.r] = tmpPk[s.r]; else pDr[s.r] = tmpDr[s.r]; }
@@ -728,6 +956,9 @@ function simulate(P, opts = {}) {
         r.pubP = p; r.pubPk = pk; r.pubPkShown = pkShown;
       }
     }
+
+    // Khách được nhận ở vòng trước: công bố lời hứa đầu tiên (giờ trả hứa p0, giờ đón hứa pk0) và tính độ dư slk = pk0
+    // + thời gian ngồi xe tối đa - p0 (nhánh kiểu Elmi dùng để chia hạn mức).
     for (const ri of toOpen) {
       const r = R[ri];
       r.hasPromise = true; r.t0 = tEval; r.p0 = pDr[ri]; r.pk0 = pPk[ri]; r.pubP = r.p0; r.pubPk = r.pk0;
@@ -736,53 +967,71 @@ function simulate(P, opts = {}) {
       if (r.pk0 > r.q.latest) { fcCount.quoteBeyondInitial++; if (clipPk) { r.pk0Shown = r.q.latest; fcCount.clippedInitial++; } }
       r.pubPkShown = r.pk0Shown;
     }
-    // ---------------- wf15: shareability score of the riders promised now (passive: reads route/projection state only)
+
+    // ===== ĐIỂM CHIA SẺ (SHADOW) =====
+
+    // Chấm điểm chia sẻ cho các khách vừa được hứa (chỉ đọc trạng thái lộ trình, không đổi quyết định). Với mỗi khách:
+    // dựng danh sách điểm dừng của xe (giờ T, độ dư h, số người), gọi SSC.score, lưu S, Sw (phần tính tới điểm đón), Sd
+    // (phần sau đó) và n. Nếu có nhánh Shadow thì phân lớp khách và tính hạn mức bSH.
     if (SSC && toOpen.length) {
       const batchSet = new Set(toOpen);
       for (const ri of toOpen) {
         const r = R[ri], v = V[r.veh], st = starts[v.vi];
+
+        // h = độ dư của điểm dừng. Điểm đón của khách đã hứa bị khóa nên h = 0. Điểm trả: khách chưa hứa hoặc vừa được
+        // hứa ở lượt này lấy độ dư vật lý; khách đã hứa từ trước lấy không quá hạn mức còn lại (budgetForScore - Labs).
         const stops = v.route.map(s => {
           const j = R[s.r], T = s.kind === PICK ? pPk[s.r] : pDr[s.r];
           let h;
-          if (s.kind === PICK) h = j.hasPromise ? 0 : Math.max(0, j.q.latest - T);       // promised pickups are locked
+          if (s.kind === PICK) h = j.hasPromise ? 0 : Math.max(0, j.q.latest - T);
           else {
             const pt = j.state === ST_ONBOARD ? j.pickup : pPk[s.r];
             const phys = Math.max(0, pt + j.q.maxRide - T);
-            h = (!j.hasPromise || batchSet.has(s.r)) ? phys : Math.min(phys, Math.max(0, budgetForScore(j) - j.Labs)); // DC-1
+            h = (!j.hasPromise || batchSet.has(s.r)) ? phys : Math.min(phys, Math.max(0, budgetForScore(j) - j.Labs));
           }
           return { node: s.node, kind: s.kind, r: s.r, T, h, party: j.q.party || 1 };
         });
         const iP = v.route.indexOf(r.q.stopP), iD = v.route.indexOf(r.q.stopD);
         if (iP < 0 || iD < 0 || iD < iP) throw new Error('sscore: target stops not on route');
-        // remaining part of the arc the vehicle is driving (same branch and rounding as startOf); the scorer integrates it
-        // node by node like every later leg (SPEC 4.7, D9). null when the vehicle stands at a node.
+
+        // Phần cạnh xe đang chạy dở (nếu có), để bộ chấm điểm tích phân nốt như các chặng sau; null khi xe đang đứng ở
+        // nút.
         const pos = v.pos;
         let arc = null;
         if (pos.from >= 0 && pos.phi > 0) { const pm = Math.floor(pos.phi * 1000 + 1e-9); if (pm < 1000) arc = { from: pos.from, pm: Math.max(pm, 1) }; }
         if (arc && pos.to !== st.node) throw new Error('sscore: arc end is not the vehicle start');
-        r.swP = r.switches;                                             // G2 relocations made before the first promise
+
+        // Số lần G2 đã chuyển khách này trước lời hứa đầu tiên.
+        r.swP = r.switches;
         const res = SSC.score({ tEval, bin, start: st, arc, load0: v.load, cap: v.cap, stops, iP, iD, dwell, rq: r.q.rq, ri });
         r.sS = res.S; r.sSw = res.Sw; r.sSd = res.Sd; r.sInst = res.n;
         if (!Number.isFinite(r.sS)) throw new Error('sscore: non-finite score');
       }
+
+      // Nhánh Shadow: phân lớp đóng băng cho khách (0 = được bảo đảm, 1 = được phép dời) và hạn mức bSH = làm tròn(lớp
+      // x slk), tức lớp 0 có hạn mức 0, lớp 1 có cả slk.
       if (HAS_SH) for (const ri of toOpen) {
         const r = R[ri];
-        r.aSH = SSC.classOf(r);                                         // 0 guaranteed | 1 allowed (frozen)
+        r.aSH = SSC.classOf(r);
         if (r.aSH !== 0 && r.aSH !== 1) throw new Error('sscore: classOf must return 0 or 1');
-        r.bSH = Math.round(r.aSH * r.slk);                              // identical to brOf with alpha in {0, 1}
+        r.bSH = Math.round(r.aSH * r.slk);
       }
     }
     return accepted;
   }
 
-  function isMaterial(oPk, nPk, oDr, nDr) { // MaterialRevisionRule (CommitmentPolicy.cs:98-115): 1 s raw, 60 s bucket
+  // Một lần đổi giờ có "đáng kể" (đáng báo cho khách) không? Có khi giờ đón hoặc giờ trả lệch từ 1 giây trở lên, hoặc
+  // nhảy sang phút khác (luật MaterialRevisionRule của C#).
+  function isMaterial(oPk, nPk, oDr, nDr) {
     return Math.abs(nPk - oPk) >= 1000 || Math.abs(nDr - oDr) >= 1000
       || Math.floor(oPk / 60000) !== Math.floor(nPk / 60000) || Math.floor(oDr / 60000) !== Math.floor(nDr / 60000);
   }
 
+  // Một lượt điều phối tại thời điểm t: gọi decide lặp lại (vi bước) cho tới khi không còn khách mới được nhận. Khách
+  // nhận ở vòng trước được mở lời hứa ở vòng sau. maxMicrosteps chặn vòng lặp vô hạn.
   function batch(t) {
     let toOpen = [];
-    const maxMicro = opts.maxMicrosteps || 1000; // FleetPy driver re-triggers while confirmations exist (wf4 guard was 6; never reached on Manhattan)
+    const maxMicro = opts.maxMicrosteps || 1000;
     for (let micro = 0; micro < maxMicro; micro++) {
       if (micro > 0) diag.microsteps++;
       const acc = decide(t, toOpen);
@@ -793,7 +1042,11 @@ function simulate(P, opts = {}) {
     }
   }
 
-  // ---------------------------------------------------------------- event clock
+  // ===== VÒNG LẶP SỰ KIỆN =====
+
+  // Nhảy từ mốc này sang mốc kế tiếp, là mốc nhỏ nhất trong: xe tới điểm dừng hoặc hết dừng, hết khung giờ (đổi hệ số
+  // kẹt xe), khách mới đến, hoặc (khi hết khách đến) hết drainTimerMs. Cho mọi xe chạy tới mốc rồi điều phối (batch).
+  // Dừng khi hết khách, hết việc và mọi xe đã rảnh. Quá wallBudgetMs thời gian thật thì báo lỗi WALL_BUDGET.
   let t = 0, ai = 0;
   let nActive = 0;
   const wallEnd = opts.wallBudgetMs ? Date.now() + opts.wallBudgetMs : 0;
@@ -818,6 +1071,10 @@ function simulate(P, opts = {}) {
     batch(t);
     if (t > P.clockGuardMs) throw new Error('runaway clock');
   }
+
+  // ===== KẾT QUẢ =====
+
+  // Bảng các khách đã được hứa: giờ hứa, giờ đón và trả thật, các lần đổi giờ, sổ dời giờ (kèm điểm chia sẻ nếu có).
   const riders = R.filter(r => r.hasPromise).map(r => ({
     rq: r.q.rq, arrival: r.q.arrival, latest: r.q.latest, maxRide: r.q.maxRide, direct: r.q.direct,
     t0: r.t0, p0: r.p0, pk0: r.pk0, pk0Shown: r.pk0Shown, A: r.A, pickup: r.pickup, served: r.state === ST_DONE, veh: r.veh,
@@ -825,10 +1082,16 @@ function simulate(P, opts = {}) {
     latePickup: r.latePickup, switches: r.switches, slk: r.slk, Labs: r.Labs,
     ...(SSC ? { sS: r.sS, sSw: r.sSw, sSd: r.sSd, sInst: r.sInst, aSH: r.aSH, bSH: r.bSH, swP: r.swP } : {}),
   }));
+
+  // shared = khách có thời gian ngồi xe chồng lên một khách khác trên cùng xe (đi chung).
   const byVeh = new Map();
   for (const r of riders) if (r.served) { if (!byVeh.has(r.veh)) byVeh.set(r.veh, []); byVeh.get(r.veh).push(r); }
   for (const r of riders) r.shared = !!(r.served && byVeh.get(r.veh).some(o => o !== r && o.pickup < r.A && r.pickup < o.A));
+
+  // Tổng thời gian cả đội chạy (moveMs) và chạy có khách (loadedMoveMs).
   const fleet = { moveMs: V.reduce((a, v) => a + v.moveMs, 0), loadedMoveMs: V.reduce((a, v) => a + v.loadedMoveMs, 0) };
+
+  // Trả về: khách, số khách bị từ chối, bộ đếm chẩn đoán, khác biệt của nhánh bóng và của các cặp nhánh, nhật ký.
   return {
     riders, rejected: R.filter(r => r.state === ST_REJECTED).length, requests: nR, diag, fleet,
     shadowDiff, shadowAcceptDiff, pairs: pairs.map(({ key, decisions, pruneDiff, selDiff, acceptDiff }) => ({ key, decisions, pruneDiff, selDiff, acceptDiff })),
@@ -836,4 +1099,5 @@ function simulate(P, opts = {}) {
   };
 }
 
+// Xuất ra simulate và các hàm phụ (tên nhánh, luật nhận phương án, ghi sổ...) cho script khác và test dùng.
 module.exports = { simulate, armKey, parseArm, treeSize, admits, charge, armOf, ST: { ST_PENDING, ST_ACCEPTED, ST_WAITING, ST_ONBOARD, ST_DONE, ST_REJECTED } };

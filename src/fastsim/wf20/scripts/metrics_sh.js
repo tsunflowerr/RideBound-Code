@@ -1,9 +1,13 @@
-// wf15 (SPEC 8.1, 8.2): metrics() of wf14/scripts/confirm.js (= wf13/scripts/pilot.js), byte-identical for every old arm,
-// with ONE change: for Shadow arms (codes 13-16) budgetOf(r) = r.bSH (their per-rider budget; with A.B = 0 every rider would
-// otherwise count as breached), and Shadow arms also report medBudget_s. New fields are appended after the old ones.
-// X_switched (G/A classes) counts riders relocated by G2 AFTER their first promise (r.switches - r.swP > 0); relocations chosen
-// in the micro-step before the promise (no class, budget, lock or admission yet) are counted in X_switchedPre. The old field
-// switchedRiders (any relocation) is unchanged.
+// TÍNH CÁC CHỈ SỐ CỦA MỘT LƯỢT MÔ PHỎNG (metrics) VÀ BẢNG TỪNG KHÁCH (dumpRows).
+// - metrics(res, A): từ kết quả simulate() của engine và nhánh A, tính số khách phục vụ / bị từ chối, muộn quá 60 s và
+// 120 s so với giờ báo đầu, số lần dời giờ trả từ 5 s trở lên, đảo chiều giờ báo từ 60 s trở lên (visRev60), tổng biến
+// động TV5 (ngưỡng chết 5 s), tổng mức đổi giờ, vi phạm hạn mức (breachLedger, breachDeadline60), số khách bị G2 chuyển
+// xe...
+// - riderStats: chỉ số riêng từng khách. hasReversal: giờ báo đổi chiều (lên rồi xuống hoặc xuống rồi lên).
+// budgetOfFor: hạn mức của một khách theo nhánh (Shadow dùng bSH, nhánh U không giới hạn). dumpRows: một dòng cho mỗi
+// khách đã được hứa.
+// Cùng định nghĩa chỉ số với các lần chạy trước (wf14 confirm.js), chỉ khác: nhánh Shadow dùng bSH làm hạn mức của
+// khách và báo thêm medBudget_s.
 'use strict';
 
 function hasReversal(zs, th) {

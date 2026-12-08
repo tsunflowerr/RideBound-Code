@@ -1,9 +1,12 @@
+// TÍNH LẠI BẢNG 5.7 (các biến thể sổ cái tính hạn mức) từ các dòng mô phỏng nhanh chạy ở chế độ ĐỒNG BỘ (adapter).
+// Đọc rows-*.ndjson trong các thư mục cho trước (do emulate_adapter.js ghi), lấy config G2 của bốn nhánh EOHZ35, NCE35,
+// OCE35, RCE35 và so cặp: NCE35 với EOHZ35, OCE35 với EOHZ35, RCE35 với OCE35, theo bốn chỉ số: giờ trả đổi qua lại
+// (visRev60), khách phục vụ, muộn quá 1 phút trên 1.000 khách, số lần chuyển xe.
+// Quy tắc như aggregate.py và khóa luận (mục 5.1.3): một ngày = 2 khung giờ x 3 mẫu; số đếm trong ngày = tổng / 3; tỷ
+// lệ muộn = tổng late60First / tổng served x 1000 trong ngày; hiệu ghép theo ngày; khoảng tin cậy 95% theo t với (số
+// ngày - 1) bậc tự do. In cả các ô LaTeX của bảng.
+// Chạy: node table57.js <thư mục rows> [<thư mục rows> ...]
 'use strict';
-// Table 5.7 (ledger accounting variants) recomputed from fast-simulator rows run in the SYNCHRONISED (adapter) mode.
-// usage: node table57.js <rowsDir> [<rowsDir> ...]   (each dir holds rows-*.ndjson written by emulate_adapter.js)
-// Rules (same as aggregate.py / the thesis, Section 5.1.3): day = 2 windows x 3 samples; counts per day = sum / 3;
-// late rate = sum(late60First) / sum(served) * 1000 within the day; paired difference per day; 95% CI with the
-// t quantile of (days-1) degrees of freedom; 'Chuyen xe' = relocations / 3.
 const fs = require('fs');
 const dirs = process.argv.slice(2);
 if (!dirs.length) { console.error('give at least one rows directory'); process.exit(2); }

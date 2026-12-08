@@ -1,7 +1,7 @@
-// Reference shareability scorer (test oracle): a literal transcription of the SPEC 4.8 pseudo-code, with node weights and one
-// O(N) pass per instant. It has the same definition as the production scorer sscore.makeScorer, which counts nodes per zone and
-// visits only each section's ellipse; the two differ only in floating-point summation order. Kept here, outside the driver, to
-// test sscore.js against (cell.mode 'causal' or 'oracle', as in sscore.makeScorer).
+// BỘ CHẤM ĐIỂM CHIA SẺ "THAM CHIẾU" DÙNG ĐỂ KIỂM TRA sscore.js (đáp án đối chứng khi test).
+// Chép đúng từng chữ giả mã SPEC 4.8: tính trọng số theo nút, mỗi thời điểm duyệt toàn bộ N nút (chậm nhưng dễ kiểm
+// chứng). Cùng định nghĩa với makeScorer của sscore.js (bản nhanh, đếm nút theo vùng và chỉ duyệt hình ellipse của
+// đoạn); hai bản chỉ khác nhau ở thứ tự cộng số thực. Hàm xuất ra: makeRefScorer(mode = causal hoặc oracle).
 'use strict';
 
 const { pathOf, IV_MS } = require('./sscore.js');

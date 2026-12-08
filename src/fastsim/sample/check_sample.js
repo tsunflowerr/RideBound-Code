@@ -1,7 +1,9 @@
-// Compare the rows of a fast-simulator run on the sample cells with expected.tsv (the rows the thesis runs wrote for
-// the same cells). A row matches when its signature `sig` (SHA-256 of every rider's id, served flag, vehicle, initial
-// promise, arrival and promise revisions) equals the expected one.
-// usage: node check_sample.js <expected.tsv> <driver> <rows folder> [<driver> <rows folder> ...]
+// KIỂM TRA KẾT QUẢ CHẠY MẪU CỦA MÔ PHỎNG NHANH SO VỚI KẾT QUẢ ĐÃ LƯU.
+// So các dòng kết quả vừa chạy trên các ô mẫu với expected.tsv (các dòng mà lần chạy làm khóa luận đã ghi cho cùng ô).
+// Một dòng khớp khi chữ ký sig (SHA-256 của mã, trạng thái hoàn tất, xe, giờ hứa đầu, giờ đến và các lần đổi giờ của
+// mọi khách) bằng chữ ký mong đợi.
+// Chạy: node check_sample.js <expected.tsv> <driver> <thư mục chứa rows-*.ndjson> [<driver> <thư mục> ...]. In từng
+// dòng equal / DIFFERS / no expected row và dòng tổng; mã thoát khác 0 nếu có dòng khác hoặc không có dòng mong đợi.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +14,6 @@ if (!expectedFile || pairs.length === 0 || pairs.length % 2) {
   process.exit(2);
 }
 
-// expected: driver -> "cell|config|arm|mode" -> set of signatures (one key can appear in two result families)
 const expected = new Map();
 const lines = fs.readFileSync(expectedFile, 'utf8').trim().split(/\r?\n/);
 const head = lines.shift().split('\t');

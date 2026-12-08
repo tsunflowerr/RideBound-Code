@@ -1,18 +1,19 @@
-// emulate_adapter_pp.js (2026-11-08, A5: copy of emulate_adapter.js for PAD and the G2 penalty only) — Chương 5, phương án A đã được chủ đề tài duyệt: thay mọi kết quả "mô phỏng nhanh,
-// cài đặt mặc định" bằng mô phỏng nhanh khớp FleetPy. Không sửa engine, quy tắc hay tham số nào:
-//   * prepareViaCell: bản sao nguyên văn của emulate_fullsys.js (= emulate_via_full.js, khóa trong VIA-FULL-PREDICTIONS.sha256);
-//   * Shadow + dự báo: optionsFor của emulate_fullsys.js; chỉ thêm tham số cấu hình (INS: x* 72, G2: x* 71) và lấy theta,
-//     các tùy chọn cấu hình, wallBudgetMs, phép tách arm/A đúng như shcore.runTask;
-//   * engine: engine_wf15_clint.js (engine wf15; không dự báo thì trùng engine gốc, đã kiểm ở emulate_fullsys.js);
-//   * chỉ số: metrics_sh.metrics(res, A) của wf20/fullsys, A = armOf(parseArm(key)), như các dòng 60 ngày cũ.
-// Thêm (không thay chỉ số cũ): early60First (khách hoàn tất đến sớm hơn giờ báo đầu quá 60 s), sumLead/nLead (tổng và số
-// khách của p0 - giờ đặt, trên khách được hứa) để tính thời lượng báo đầu.
-//
-// Usage:
-//   node emulate_adapter.js --cells <file> --arms G2:SHHZ71:N,G2:SHRC71:CL,INS:U:N,... --roots <root1>;<root2>
-//                           --out <dir> [--shard i/n] [--riders]
-// cells: mỗi dòng một ô dạng 2019-02-05-w08-r0. Mỗi ô được tìm trong các root theo thứ tự (fixtures/ và worlds/).
-// Ghi <out>/rows-<i>.ndjson (một dòng mỗi ô-nhánh) và, nếu --riders, <out>/riders-<i>.tsv. Không ghi đè.
+// BẢN emulate_adapter.js CÓ THÊM DỰ BÁO PAD VÀ PHẠT CHUYỂN KHÁCH G2.
+// Giống emulate_adapter.js (xem mô tả bên dưới), chỉ khác: dùng engine engine_wf15_clint_pp.js; nhánh có dự báo "PAD"
+// (hồ sơ dự báo CL chỉ lấy làm điểm neo, kèm tỷ lệ phẳng flatRatio theo config|khung giờ|nhánh, đọc từ file --flat
+// <json>); thêm tùy chọn --g2pen <ms> (phạt mỗi lần G2 chuyển khách, chỉ cho config G2); đội xe luôn phải đủ 62 xe
+// (không có --nveh).
+// Việc của file: với mỗi ô (một ngày + một khung giờ + một mẫu, ví dụ 2019-02-05-w08-r0) và mỗi nhánh (cấu hình:luật:dự
+// báo, ví dụ G2:SHHZ71:N), dựng kịch bản từ file ô, cài điểm chia sẻ Shadow và dự báo kẹt xe (như emulate_fullsys.js),
+// chạy engine rồi tính các chỉ số bằng wf20/scripts/metrics_sh.js (khách hoàn tất, giờ trả đổi qua lại visRev60, muộn
+// quá 60 s...). Không sửa engine, luật hay tham số nào; chỉ thêm tham số cấu hình (INS: x* 72, G2: x* 71) và lấy theta,
+// các tùy chọn cấu hình, wallBudgetMs, cách tách nhánh / A giống lần chạy 60 ngày gốc.
+// Thêm hai số mới (không thay chỉ số cũ): early60First (khách hoàn tất đến sớm hơn giờ báo đầu quá 60 s) và sumLead,
+// nLead (tổng và số khách của p0 - giờ đặt, để tính thời lượng báo trước).
+// Chạy: node emulate_adapter_pp.js --cells <file> --arms G2:SHHZ71:N,G2:SHRC71:CL,INS:U:N,... --roots <root1>;<root2>
+// --out <dir> [--shard i/n] [--riders] [--flat <json>] [--g2pen <ms>]
+// Vào: file danh sách ô (mỗi dòng một ô; mỗi ô được tìm lần lượt trong các root, thư mục fixtures/ và worlds/). Ra:
+// <out>/rows-<i>.ndjson (một dòng mỗi ô-nhánh) và, nếu có --riders, <out>/riders-<i>.tsv. Không ghi đè file có sẵn.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +104,6 @@ function prepareViaCell(cellName, root) {
   };
 }
 
-// emulate_fullsys.js optionsFor, with the configuration as a parameter (shcore.runTask: o = CONFIGS[config] + arm + wallBudgetMs)
 function optionsFor(c, rc, globalOf, spec) {
   const arm = ECL.parseArm(spec.key);
   const A = armOf(arm);
@@ -140,7 +140,6 @@ function optionsFor(c, rc, globalOf, spec) {
     if (!prof) throw new Error('no forecast sources for ' + c.day);
     o.forecast = { prof, clipPickup: true };
   } else if (spec.fc === 'CLc') {
-    // A2: wf21/n7 shcore.js lines 148-155 and 166 verbatim in meaning: causal per-target index, otherwise identical to CL
     const T = CIDX().targets[c.day];
     if (!T) throw new Error('causal index has no target ' + c.day);
     for (const sd of Object.keys(T.F)) if (!(sd < c.day)) throw new Error('causal index for ' + c.day + ' holds a day >= target: ' + sd);
@@ -148,7 +147,6 @@ function optionsFor(c, rc, globalOf, spec) {
     if (!prof) throw new Error('no causal forecast sources for ' + c.day);
     o.forecast = { prof, clipPickup: true };
   } else if (spec.fc === 'PAD') {
-    // A5: wf21/n7 shcore.js 143-147 and 168-171: PAD carries the CL profile (anchor only) and the flat ratio of config|win|armBase
     prof = FC.profile(c.day, c.win === 'w08' ? 32 : 68, 'prev4', INDEX, 15);
     if (!prof) throw new Error('no forecast sources for ' + c.day);
     const flatRatio = FLAT[spec.config + '|' + c.win + '|' + spec.key.replace(/\d+$/, '')];
@@ -156,7 +154,6 @@ function optionsFor(c, rc, globalOf, spec) {
     o.forecast = { prof, clipPickup: true, flatRatio };
   } else if (spec.fc !== 'N') throw new Error('forecast mode ' + spec.fc);
   if (G2PEN !== null) {
-    // A5: wf17/r2 drive17.js:38: config G2 = { reopt: { g2: 99, g2Targets: 8, g2PenaltyMs }, lock: 'ratchet' }
     if (spec.config !== 'G2') throw new Error('--g2pen needs config G2');
     o.reopt = { ...o.reopt, g2PenaltyMs: G2PEN };
   }
@@ -214,7 +211,6 @@ function main() {
       globalOf = P0.meta.nodeIdsFixture.map(id => { const m = /^node-(\d{6})$/.exec(id); if (!m) throw new Error('node id ' + id); return Number(m[1]); });
     }
     for (const spec of specs) {
-      // one prepared cell for every arm, as emulate_via_full.js and emulate_fullsys.js did for the sealed predictions
       const P = P0;
       const { o, A, rec, theta } = optionsFor(c, rc, globalOf, spec);
       const t = Date.now();

@@ -1,15 +1,19 @@
-// wf15 shared helpers for the main thread: prior table.
+// HÀM DÙNG CHUNG CHO LUỒNG CHÍNH: các cấu hình và bảng prior.
+// - CONFIGS: INS = không đổi xe cho khách đang chờ; G2 = bật chuyển khách đang chờ sang xe khác (g2 = 99, tối đa 8 xe
+// đích, khóa giờ đón kiểu ratchet).
+// - WF: thư mục dữ liệu wf15 (prior, tham số đóng băng, danh sách ngày; chỉ đọc).
+// - loadPrior(file, zoneIds): đọc prior_prevhour.csv thành bảng "ngày|khung giờ" -> số chuyến theo vùng đón (O) và vùng
+// trả (D), theo thứ tự chỉ số vùng.
 'use strict';
 const fs = require('fs'), path = require('path');
 
-const SP = require('../../paths.js').DATA; // data root (RB_DATA); WF stays wf15 (prior, frozen, ref, day lists are read from there, read-only)
+const SP = require('../../paths.js').DATA;
 const WF = path.join(SP, 'wf15');
 const CONFIGS = {
   INS: {},
   G2: { reopt: { g2: 99, g2Targets: 8 }, lock: 'ratchet' },
 };
 
-// prior_prevhour.csv -> Map 'day|win' -> { O: number[nZones], D: number[nZones] } in zone-index order (zoneIds ascending)
 function loadPrior(file, zoneIds) {
   const zpos = new Map(Array.from(zoneIds, (z, i) => [z, i]));
   const lines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);

@@ -1,18 +1,16 @@
-// F16 COPY (2026-11-05) of emulate_fullsys.js, made by make_f16_scripts.py with counted exact replacements only: the cell
-// directory (wf17 F16 cells, 292/292 sha256 = expected/wf17-f16-cells.sha256), the panel (F16) and, in
-// emulate_fullsys, the lambda prior file (the F16 prior of wf20/fullsys/RUNBOOK.sh: work/prior_F16/prior_prevhour.csv).
-// ADR-089 GĐ4/GĐ6: emulator side of the final real-system comparison (owner 2026-11-03: F14 panel, G2, two arms).
-//   OURS    G2 SHRC71 + closed-loop forecast (CL, prev4, clipPickup)   = report "Shadow + luật C + dự báo, có gán lại"
-//   THEIRS  G2 SHHZ71, no forecast (N)                                 = report "Shadow + hàng rào nới, không dự báo"
-// The Shadow and forecast wiring is shcore.js's (wf20/fullsys, the run behind the report): makeCellCtx (scale kappa*f_b,
-// local->global node map, causal lambda with the wf15 prior, alphaS 0.15, stride 0), the score wrapper and
-// classOf = (sS <= theta ? 0 : 1) with the frozen theta (wf15/frozen/shadow-params.json), forecast = forecast.profile(day,
-// w08 ? 32 : 68, 'prev4', accuracy-index-2019.json, 15) with clipPickup. Nothing of the engines is changed.
-//
-// Modes
-//   adapter  the panel cells x 2 arms (ARMS) on the full-node fixtures (convert_via_full.py) -> rider predictions (same columns as
-//            emulate_via_full.js plus sS, aSH, bSH) and per-cell Shadow inputs for the Runner; sealed before any job.
-// Usage: node emulate_fullsys.js adapter <data root with fixtures/ worlds/> <out.tsv>
+// BẢN emulate_fullsys.js CHO BẢNG F16 (sinh bằng make_f16_scripts.py, chỉ thay thế có đếm số lần): đổi thư mục ô (các ô
+// F16 của wf17, 292 ô, sha256 = expected/wf17-f16-cells.sha256), bảng (F16) và file prior lambda
+// (work/prior_F16/prior_prevhour.csv).
+// PHÍA MÔ PHỎNG NHANH CỦA PHÉP SO SÁNH VỚI HỆ THỐNG THẬT (config G2, hai nhánh):
+// Hai nhánh so sánh: OURS = G2 SHRC71 + dự báo vòng kín (CL, prev4, clipPickup), tức "Shadow + luật C + dự báo, có gán
+// lại"; THEIRS = G2 SHHZ71, không dự báo (N), tức "Shadow + hàng rào nới, không dự báo". Cách nối Shadow và dự báo dùng
+// lại của wf20/scripts/shcore.js (ngữ cảnh điểm chia sẻ, lambda nhân quả với prior wf15, lớp khách = điểm <= theta ? 0
+// : 1 với theta đóng băng, dự báo prev4 có clipPickup); engine_wf15_clint.js không bị sửa.
+// Chế độ adapter: chạy các ô của bảng x 2 nhánh trên fixture nút đầy đủ (convert_via_full.py), ghi dự đoán từng khách
+// (cột giống emulate_via_full.js, thêm sS, aSH, bSH) và đầu vào Shadow của từng ô cho Runner; được đóng dấu trước khi
+// chạy job nào.
+// Chạy: node emulate_fullsys.js adapter <data root có fixtures/ và worlds/> <out.tsv>
+// Xuất ra f16Cells, optionsFor, ARMS, CONFIG, sigOf, prepareViaCell cho emulate_sequences_f16.js dùng.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -55,7 +53,6 @@ function shared() {
   return { NET, PRIOR };
 }
 
-// shcore.runTask lines 116-191 for one arm, with the scenario P and the local->global map given by the caller.
 function optionsFor(c, rc, P, globalOf, arm) {
   const { NET, PRIOR } = shared();
   const task = { cell: c.cell, prior: PRIOR.get(c.day + '|' + c.win), alphaS: FROZEN.alphaS, strideMs: FROZEN.strideMs };
@@ -93,14 +90,12 @@ function optionsFor(c, rc, P, globalOf, arm) {
   return { o, rec, theta, prof, cellCtx };
 }
 
-// ------------------------------------------------------------------------------------------------ adapter mode
 const L15 = require(path.join(EMU, 'lib.js'));
 const ID15 = require(path.join(EMU, 'identity.js'));
 const NE15 = require(path.join(EMU, 'normalizer_emul.js'));
-const ECL = require('../engines/engine_wf15_clint.js');   // emulator-wf15 engine; legF rounds each leg to integer ms (forecast only)
+const ECL = require('../engines/engine_wf15_clint.js');
 const PICK = 0, DROP = 1;
 
-// verbatim copy of emulate_via_full.js prepareViaCell (sealed in VIA-FULL-PREDICTIONS.sha256; G3b 5,925/5,925 riders)
 function prepareViaCell(cellName, root) {
   const base = L15.loadCell(cellName, path.join(root, 'fixtures'));
   const world = JSON.parse(fs.readFileSync(path.join(root, 'worlds', cellName + '.world.json'), 'utf8'));
