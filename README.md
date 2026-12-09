@@ -170,6 +170,8 @@ for k in 0 1 2; do
   node src/datagen/gen17.js --days src/datagen/data/days_F16.csv --windows tlc/via_windows_F16.csv \
     --factors src/datagen/data/factors.json.gz --data $RB_DATA --out $RB_DATA/wf17/r1-identity-fence-pad/cells/f16 \
     --seedtag wf17-fresh --fmax 512:96 --resample $k
+  cp $RB_DATA/wf17/r1-identity-fence-pad/cells/f16/summary-weekdays.json \
+    $RB_DATA/wf17/r1-identity-fence-pad/cells/f16/summary-weekdays-r$k.json   # danh sách F16 có tóm tắt của từng mẫu
 done
 (cd $RB_DATA/wf14/scenarios && sha256sum -c --quiet $OLDPWD/src/datagen/expected/wf14-60day-cells.sha256) && echo "60-day cells OK"
 (cd $RB_DATA/wf17/r1-identity-fence-pad/cells/f16 && sha256sum -c --quiet $OLDPWD/src/datagen/expected/wf17-f16-cells.sha256) && echo "F16 cells OK"
