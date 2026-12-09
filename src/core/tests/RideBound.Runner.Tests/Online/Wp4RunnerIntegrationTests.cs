@@ -15,8 +15,6 @@ namespace RideBound.Runner.Tests.Online;
 
 public sealed class Wp4RunnerIntegrationTests
 {
-    /// <summary>The final runs' argument vector (Final/FinalRuns.cs), which ends with
-    /// <c>--maximum-line-bytes 1073741824</c>, run in the folder its relative paths point into.</summary>
     [Fact]
     public async Task Cli_explicit_line_budget_accepts_a_bounded_frame_above_legacy_default()
     {
@@ -63,9 +61,6 @@ public sealed class Wp4RunnerIntegrationTests
                 .GetString());
     }
 
-    /// <summary>The final runs' argument vector and files (Final/FinalRuns.cs), run in the folder its relative paths
-    /// point into, with the run's hello, its initializeRun (bound to the shipped files) and its first event batch.
-    /// The three answers are the recorded ones (the recording has a checkpoint answer before the decision).</summary>
     [Fact]
     public async Task Wp4_cli_runs_real_child_process_with_bound_configuration()
     {
@@ -153,8 +148,6 @@ public sealed class Wp4RunnerIntegrationTests
         Assert.Null(applied.Response);
         Assert.Equal(1, setup.Session.AppliedEpoch);
 
-        // The final configuration opens the promise at booking confirmation: the accepted request enters the
-        // commitment ledger with the decision that answers the booking, and only once that decision is acknowledged.
         Assert.Empty(setup.Session.CommittedOnlineState!.Commitments.Histories);
         var booking = DecisionPayloadCodec.Decode(
             setup.Session.Process(
@@ -247,10 +240,6 @@ public sealed class Wp4RunnerIntegrationTests
         _ = setup.Session.Process(
             DecisionApplied(2, 1_000, booking.Value.DecisionHash.Value));
 
-        // Half-edge progress is deliberately quantized one permille below the
-        // exact elapsed fraction: the old plan moves from pickup ETA 1100 to
-        // 1101. This is exogenous observation drift, not a decision changing a
-        // final-confirmation lock, so C1 must retain its no-op candidate.
         var progressBatch = JsonNode.Parse(
                 """
                 {
@@ -313,9 +302,6 @@ public sealed class Wp4RunnerIntegrationTests
     [Fact]
     public void A_late_boarding_is_recorded_and_checkpointed()
     {
-        // Late boarding: r-1 may be picked up in [1000, 2000] ms and boards at 2500 ms. The rider is
-        // onboard, the window is unchanged, the 500 ms gap is one record, and the checkpoint carries
-        // the record.
         var commitment = CommitmentConfiguration();
         var configuration = HardVectorConfiguration(commitment);
         var setup = CreateSession(configuration, commitmentConfiguration: commitment);
@@ -346,9 +332,6 @@ public sealed class Wp4RunnerIntegrationTests
     [Fact]
     public void A_relaxed_deadline_keeps_the_late_route_as_normal_operation_without_recovery()
     {
-        // Drift alone carries the booked rider past a one-millisecond deadline (1 permille of its
-        // 900 ms ride-time slack). The deadline is relaxed to the later of that deadline and the kept
-        // route, so the kept route passes: the certificate is normal and no breach is recorded.
         var relaxed = DeadlineCommitmentConfiguration(permille: 1);
         var setup = CreateSession(
             HardVectorConfiguration(relaxed),
@@ -377,10 +360,6 @@ public sealed class Wp4RunnerIntegrationTests
                 () => HardVectorConfiguration(commitment, recovery: "forced-reference-v2")).Message);
     }
 
-    /// <summary>
-    /// Under `auditHash: light-v1` the state hash is the state identity hash, and a light session
-    /// answers a checkpoint request.
-    /// </summary>
     [Fact]
     public void Light_audit_changes_only_hash_fields()
     {
@@ -448,10 +427,6 @@ public sealed class Wp4RunnerIntegrationTests
         CommitmentPolicyConfiguration commitment) =>
         FinalWp4Configuration(commitment, auditHash: "light-v1");
 
-    /// <summary>
-    /// Replays the booking-confirmation scenario of the C1 ranking test up to the
-    /// progress observation and returns the response to that observation.
-    /// </summary>
     private static ProtocolEnvelope DriftBookedRider(
         SessionSetup setup,
         int progressPermille)
@@ -499,10 +474,6 @@ public sealed class Wp4RunnerIntegrationTests
             Encoding.UTF8.GetBytes(progressBatch.ToJsonString())).Response!;
     }
 
-    /// <summary>
-    /// Offers r-1 to the two-vehicle fleet and confirms its booking, applying both decisions
-    /// (epochs 1 and 2, event sequences 1..5). Returns the selected vehicle and its route.
-    /// </summary>
     private static (string Vehicle, string Route) BookRider(SessionSetup setup)
     {
         var bootstrap = JsonNode.Parse(
@@ -561,10 +532,6 @@ public sealed class Wp4RunnerIntegrationTests
         return (selectedVehicle, selectedRoute);
     }
 
-    /// <summary>
-    /// After <see cref="BookRider"/>, one batch at <paramref name="at"/> that reaches every
-    /// stop up to r-1's pickup and boards r-1 there.
-    /// </summary>
     private static ProtocolEnvelope BoardBookedRider(SessionSetup setup, long at)
     {
         var (vehicleId, routeJson) = BookRider(setup);
@@ -631,7 +598,6 @@ public sealed class Wp4RunnerIntegrationTests
             Encoding.UTF8.GetBytes(batch.ToJsonString())).Response!;
     }
 
-    /// <summary>The archived commitment file with a relaxed drop deadline of <paramref name="permille"/>.</summary>
     private static CommitmentPolicyConfiguration DeadlineCommitmentConfiguration(int permille)
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(
@@ -655,9 +621,6 @@ public sealed class Wp4RunnerIntegrationTests
             "configs",
             "test",
             "wp7-fleetpy-ridebound-hard-vector-v1.json")))!;
-        // The archived file has no order key, which selected the removed stability-first ranking, no lateBoarding
-        // key, which selected the removed late-boarding rejection, and no commitmentRecovery key, which selected the
-        // removed fail-closed recovery mode.
         json["selectionObjectiveOrder"] = "cost-first";
         json["lateBoarding"] = "record-v1";
         json["commitmentRecovery"] = recovery;
@@ -788,8 +751,6 @@ public sealed class Wp4RunnerIntegrationTests
         return initialize;
     }
 
-    /// <summary>The final C1 configuration (<see cref="Final.FinalRuns.FinalC1Wp4WithoutShadow"/>), optionally with
-    /// an auditHash value.</summary>
     private static Wp4RunnerConfiguration FinalWp4Configuration(
         CommitmentPolicyConfiguration? commitmentConfiguration = null,
         string? auditHash = null)

@@ -176,10 +176,6 @@ public sealed class SolverBackedFleetSelectionTests
             result.Decision!.SelectionExecution!.SolveResult.Status);
     }
 
-    /// <summary>
-    /// Vehicle 1 has only its no-op; vehicle 2 can serve the request for cost 20 (v2-dear) or for
-    /// cost 10 (v2-cheap).
-    /// </summary>
     private static (VehicleCandidateSet[] Sets, Dictionary<string, HardVectorCandidateAssessment> Hard)
         NoOpAndTwoPricedInsertions()
     {
@@ -204,8 +200,6 @@ public sealed class SolverBackedFleetSelectionTests
     [Fact]
     public void Cost_first_drops_only_the_utilization_and_revision_levels()
     {
-        // The C1 levels (cost-first, the only order): the accepted count, cost, then one candidate-id rank level
-        // per vehicle. There is no utilization or revision level.
         var (sets, hard) = NoOpAndTwoPricedInsertions();
 
         var result = Select(sets, hardAssessments: hard);
@@ -257,7 +251,6 @@ public sealed class SolverBackedFleetSelectionTests
             hardAssessments ?? TrivialAssessments(sets));
     }
 
-    /// <summary>One assessment per candidate id, for tests that do not exercise the commitment gate.</summary>
     private static Dictionary<string, HardVectorCandidateAssessment> TrivialAssessments(
         IReadOnlyList<VehicleCandidateSet> sets) =>
         sets.SelectMany(set => set.Candidates)

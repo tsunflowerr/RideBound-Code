@@ -11,12 +11,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// Slack-proportional budgets (Elmi et al. 2026 Ordinary Control) through the
-/// real validator and ledger. One rider, max ride 1000 ms, 100 ms per arc: the first promise at
-/// t = 1000 picks up at 1100 ms and drops at 1200 ms, so the first-promise slack is
-/// 1100 + 1000 - 1200 = 900 ms and 35% of it is round(315.0) = 315 ms.
-/// </summary>
 public sealed class CommitmentSlackProportionalValidatorTests
 {
     private const long Now = 1_000;
@@ -119,9 +113,6 @@ public sealed class CommitmentSlackProportionalValidatorTests
     [Fact]
     public void A_rider_deadline_allows_an_earlier_drop()
     {
-        // A 500 ms dwell before the drop makes the first promise 1100/1700 ms, so the rider's slack is
-        // 1100 + 1000 - 1700 = 400 ms and 35% of it is 140 ms. Shortening the dwell drops the rider
-        // earlier than the first promise, by less or more than 140 ms; the deadline allows both.
         foreach (var cut in new[] { 1L, 140L, 141L, 500L })
         {
             var result = new CommitmentDecisionValidator().Validate(
@@ -138,8 +129,6 @@ public sealed class CommitmentSlackProportionalValidatorTests
     [InlineData(RiderBudget + 1, false)]
     public void An_onboard_rider_keeps_the_budget_measured_on_the_first_promise(long delay, bool expectValid)
     {
-        // Boarded at the promised 1100 ms; only the drop remains. The budget is still 35% of the
-        // first-promise slack (315 ms), not re-measured from the onboard state.
         var result = new CommitmentDecisionValidator().Validate(
             WithCandidateRoute(
                 Decision(Policy(budgetPermille: 350), reducedAt: 1_100, boardAt: 1_100),
@@ -178,12 +167,6 @@ public sealed class CommitmentSlackProportionalValidatorTests
             dropEtaBudgetSlackPermille: budgetPermille,
             dropEtaDeadlineSlackPermille: deadlinePermille);
 
-    /// <summary>
-    /// The decision at <paramref name="reducedAt"/> on the kept route (pickup, drop), whose first
-    /// promise was published at <see cref="Now"/>. Same fixture as CommitmentRelaxedDeadlineValidatorTests.
-    /// <paramref name="initialDwell"/> adds a waypoint dwell before the drop (in the first promise and
-    /// the kept route); <paramref name="boardAt"/> boards the rider at that time before the decision.
-    /// </summary>
     private static CommitmentValidationContext Decision(
         CommitmentPolicy policy,
         long reducedAt = Now,

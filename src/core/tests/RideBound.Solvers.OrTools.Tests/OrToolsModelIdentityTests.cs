@@ -5,11 +5,6 @@ using RideBound.Domain.Common;
 
 namespace RideBound.Solvers.OrTools.Tests;
 
-/// <summary>
-/// The indexed model builder must produce the same CP-SAT model as the archived builder,
-/// byte for byte, for every lexicographic pass. Same model and same parameters give the same
-/// solve, so every recorded decision stays reproducible.
-/// </summary>
 public sealed class OrToolsModelIdentityTests
 {
     [Fact]
@@ -64,11 +59,6 @@ public sealed class OrToolsModelIdentityTests
         Assert.Equal(archived.Error, indexed.Error);
     }
 
-    /// <summary>
-    /// Compares, at every pass, the archived fresh build with both production paths: a fresh
-    /// indexed build, and the solver's own path (one build at the first pass, then each pass
-    /// extends the previous pass's model, whose objective was already set).
-    /// </summary>
     private static int AssertSameModels(CandidateSelectionProblem problem, int seed)
     {
         var index = new OrToolsCandidateSelectionSolver.ModelIndex(problem);
@@ -214,11 +204,6 @@ public sealed class OrToolsModelIdentityTests
         return problem.Value!;
     }
 
-    /// <summary>
-    /// The archived builder from OrToolsCandidateSelectionSolver.cs at 59c4ee8 (lines 339-476),
-    /// verbatim but for its Maximum-level branch, which went with the Maximum aggregation; it
-    /// returns the model instead of the solver's private context.
-    /// </summary>
     private static class ArchivedBuilder
     {
         public sealed record Result(

@@ -15,22 +15,10 @@ public sealed record NdjsonReadResult(
     string? ErrorCode = null,
     string? ErrorMessage = null);
 
-/// <remarks>
-/// A line is read a buffer at a time (the delimiter found with a vectorized search) and
-/// checked with <see cref="Utf8.IsValid(ReadOnlySpan{byte})"/>, not one awaited byte at a
-/// time with a strict UTF-16 decode of the whole line. A line counts every
-/// byte before the line feed (a trailing carriage return included) against the limit, an oversize
-/// line is discarded up to its line feed, and only well-formed UTF-8 is accepted. Reading a buffer
-/// at a time avoids about 600 MB of temporary memory for a 125 MiB travel snapshot.
-/// </remarks>
 public sealed class NdjsonReader
 {
     public const int DefaultMaximumLineBytes = 1_048_576;
 
-    /// <summary>
-    /// The largest --maximum-line-bytes. A travelTimesUpdated snapshot of a
-    /// full 512-request Via cell (824–858 nodes, about 700,000 arcs) is about 125 MiB.
-    /// </summary>
     public const int MaximumConfigurableLineBytes = 1_073_741_824;
 
     private const int ChunkBytes = 65_536;

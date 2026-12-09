@@ -6,10 +6,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Domain.Tests.Runs;
 
-/// <summary>
-/// Waiting-rider relocation (G2) at the domain level: the routes are applied first, then one
-/// atomic reassignment moves the request and both accepted sets together.
-/// </summary>
 public sealed class WaitingRiderRelocationTests
 {
     [Fact]

@@ -7,27 +7,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Algorithms.Tests.Candidates;
 
-/// <summary>
-/// Golden for <see cref="WaitingRiderRelocationBuilder.Targets"/>: which receivers G2 tries for
-/// one waiting rider when the fleet is larger than the target cap k.
-/// <para>
-/// The rider waits at node-1 and vehicle-1 is its donor. Twelve other vehicles start at these
-/// travel times to node-1 (directed arcs; a vehicle on an edge starts at the edge's end node):
-/// </para>
-/// <list type="table">
-/// <item><term>0 ms</term><description>vehicle-8 (at node-1 itself)</description></item>
-/// <item><term>100 ms</term><description>vehicle-5 (node-5), vehicle-7 (edge node-0 to node-5)</description></item>
-/// <item><term>200 ms</term><description>vehicle-4 (node-2), vehicle-6 (node-3), vehicle-10 (node-2),
-/// vehicle-13 (edge node-5 to node-2)</description></item>
-/// <item><term>300 ms</term><description>vehicle-2 (node-0), vehicle-11 (node-0)</description></item>
-/// <item><term>no arc</term><description>vehicle-3 (node-4), vehicle-12 (node-4), vehicle-9 (edge
-/// node-1 to node-4; only the reverse arc node-1 to node-4 exists)</description></item>
-/// </list>
-/// <para>
-/// Ranking is by travel time, then by ordinal id ("vehicle-10" sorts before "vehicle-2"); a
-/// vehicle without an arc ranks last. The kept vehicles are returned in ordinal id order.
-/// </para>
-/// </summary>
 public sealed class WaitingRiderRelocationTargetsTests
 {
     private const string AllOthers =
@@ -88,12 +67,6 @@ public sealed class WaitingRiderRelocationTargetsTests
     private static string Join(IReadOnlyList<VehicleState> vehicles) =>
         string.Join(",", vehicles.Select(vehicle => vehicle.Id.Value));
 
-    /// <summary>
-    /// The 13 vehicles of the class summary, bootstrapped in a scrambled order so the result
-    /// cannot follow insertion order. The default arcs are the ones in the table, plus node-1
-    /// to node-4 (the reverse of the missing arc) and node-0 to node-1 being slower than
-    /// node-5 to node-1, so an edge vehicle ranks by its end node.
-    /// </summary>
     private static OnlineState Fixture(IReadOnlyList<KeyValuePair<TravelArc, Duration>>? arcs)
     {
         var request = AlgorithmTestData.PendingRequest("waiting", Nodes[1], Nodes[3]);

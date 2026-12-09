@@ -10,12 +10,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// The relaxed deadline (DL-HZ) and the drop budget (rule C) through the real validator and
-/// ledger. One rider, pickup window [1000, 2000] ms, 100 ms per arc: at t = 1000 the kept
-/// route picks up at 1100 ms and drops at 1200 ms, plus any wait it has before the drop. A
-/// candidate changes the route by adding such waits.
-/// </summary>
 public sealed class CommitmentRelaxedDeadlineValidatorTests
 {
     private const long Now = 1_000;
@@ -24,8 +18,6 @@ public sealed class CommitmentRelaxedDeadlineValidatorTests
     // Eight tenths of the budget.
     private const long Step = 200;
 
-    // The first promise leaves the rider a ride-time slack of 1100 + 1000 ms max ride - 1200
-    // = 900 ms, and 444 permille of it is round(399.6) = 400 ms of deadline slack.
     private const int Slack400 = 444;
 
     [Fact]
@@ -130,10 +122,6 @@ public sealed class CommitmentRelaxedDeadlineValidatorTests
                     CommitmentPhase.AllActive)),
             dropEtaDeadlineSlackPermille: deadlinePermille);
 
-    /// <summary>
-    /// The decision at <paramref name="reducedAt"/> on the kept route (pickup, drop), whose first
-    /// promise was published at <see cref="Now"/>. The candidate is the kept route unless changed.
-    /// </summary>
     private static CommitmentValidationContext Decision(
         CommitmentPolicy policy,
         long reducedAt = Now)
@@ -241,7 +229,6 @@ public sealed class CommitmentRelaxedDeadlineValidatorTests
         return context with { CandidateState = context.CandidateState with { Run = run } };
     }
 
-    /// <summary>A wait of <paramref name="milliseconds"/> at the pickup node just before the drop.</summary>
     private static RoutePlan WaitBeforeDrop(RoutePlan route, string stopId, long milliseconds)
     {
         var stops = route.MutableSuffix.ToList();

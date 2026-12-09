@@ -8,10 +8,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.State;
 
-/// <summary>
-/// Applies an event batch to the online state. A passenger observed boarding after the latest pickup is accepted
-/// and recorded as an <see cref="ObservedLatePickup"/>; the accepted window is unchanged.
-/// </summary>
 public sealed class EventReducer
 {
     public EventReductionResult Reduce(
@@ -229,8 +225,6 @@ public sealed class EventReducer
             return EventApplyResult.Fail(runResult.Failure!);
         }
 
-        // The boarding already succeeded, so the rider was waiting; its accepted window
-        // before the event is the contract the lateness is measured against.
         if (onlineEvent is PassengerBoarded late
             && run.Requests.TryGetValue(late.RequestId, out var waiting)
             && late.SimulationTime.Milliseconds > waiting.LatestPickup.Milliseconds)

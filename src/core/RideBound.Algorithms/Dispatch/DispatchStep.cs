@@ -8,10 +8,6 @@ using RideBound.Domain.Commitments;
 
 namespace RideBound.Algorithms.Dispatch;
 
-/// <summary>
-/// The result of <see cref="DispatchStep.Run"/>: the decision, the state to stage and the promises
-/// the decision publishes, or the message of the first failure.
-/// </summary>
 public sealed record DispatchStepResult(
     DispatchDecision? Decision,
     OnlineState? StateToStage,
@@ -30,12 +26,6 @@ public sealed record DispatchStepResult(
         new(null, null, null, message);
 }
 
-/// <summary>
-/// One dispatch decision on the reduced state of an event batch, in this order: the policy decides,
-/// the commitment validator checks the decision again, exogenous service-quality breaches go into
-/// the incident ledger, and every rider whose first promise the decision publishes gets its Shadow
-/// class. The first failure ends the run.
-/// </summary>
 public sealed class DispatchStep
 {
     private readonly SolverBackedRidePoolingPolicy _policy;
@@ -43,9 +33,6 @@ public sealed class DispatchStep
     private readonly ExogenousServiceQualityBreachBridge _breachBridge = new();
     private readonly ShadowAllocator? _shadowAllocator;
 
-    /// <summary>
-    /// <paramref name="shadowAllocator"/> is null when the run has no Shadow Control.
-    /// </summary>
     public DispatchStep(
         SolverBackedRidePoolingPolicy policy,
         CommitmentDecisionValidator commitmentValidator,
@@ -88,9 +75,6 @@ public sealed class DispatchStep
 
         if (!validation.IsValid)
         {
-            // The policy already validated this decision, so a rejection here is an
-            // internal inconsistency. The commitment code is not a protocol error
-            // code, and encoding it as one would throw; it is kept in the message.
             var witness = validation.Witnesses[0];
             return DispatchStepResult.Failure(
                 $"{witness.Code}: {witness.Message}");
@@ -118,9 +102,7 @@ public sealed class DispatchStep
             stateToStage = bridged.State!;
         }
 
-        // Shadow Control. Every rider whose first promise this decision publishes
-        // gets its frozen class now, from this staged state, so the next decision reads it and
-        // the state hash and checkpoint carry it (the emulator's scoreNewPromises in engine.js).
+        // Shadow: khách được báo giờ lần đầu trong lượt này được xếp nhóm ngay, để lượt sau đọc được nhóm đó.
         if (_shadowAllocator is not null)
         {
             var opened = publications

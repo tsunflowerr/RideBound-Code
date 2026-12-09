@@ -4,11 +4,6 @@ using RideBound.Domain.Validation;
 
 namespace RideBound.Domain.Incidents;
 
-/// <summary>
-/// A rider observed boarding after the latest pickup of the accepted
-/// window. The window is not relaxed: the record keeps both times, and the gap is a service
-/// violation of its own, separate from commitment breaches.
-/// </summary>
 public sealed record ObservedLatePickup
 {
     public ObservedLatePickup(

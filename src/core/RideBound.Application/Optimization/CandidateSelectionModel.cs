@@ -9,22 +9,10 @@ public enum CandidateSelectionObjectiveSense
     Maximize,
 }
 
-/// <summary>
-/// One lexicographic level. Its value for a selection is the sum of the selected options'
-/// contributions.
-/// </summary>
 public sealed record CandidateSelectionObjectiveLevel(
     string Name,
     CandidateSelectionObjectiveSense Sense);
 
-/// <param name="RelocationOut">
-/// The waiting rider this option gives up (a G2 donor); null otherwise.
-/// </param>
-/// <param name="RelocationIn">
-/// The waiting rider this option takes over (a G2 receiver, which accepts no request); null
-/// otherwise. A selection picks a donor of a rider exactly when it picks a receiver of it, and
-/// at most one receiver in all.
-/// </param>
 public sealed record CandidateSelectionOption(
     string OptionId,
     VehicleId VehicleId,
@@ -34,12 +22,6 @@ public sealed record CandidateSelectionOption(
     RequestId? RelocationOut = null,
     RequestId? RelocationIn = null);
 
-/// <summary>
-/// Solver-neutral assignment model. Input collections are validated and then
-/// canonicalized so solver adapters cannot depend on dictionary enumeration order.
-/// ObjectiveLevels deliberately retains caller order because that order is the
-/// lexicographic policy contract.
-/// </summary>
 public sealed class CandidateSelectionProblem
 {
     private CandidateSelectionProblem(

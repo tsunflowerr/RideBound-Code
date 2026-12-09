@@ -2,16 +2,8 @@ using System.Reflection;
 
 namespace RideBound.Tests;
 
-/// <summary>
-/// Finds src/core, the folder that holds RideBound.slnx, for the test projects that read files from the repository.
-/// Each of those projects compiles this file (a link in its csproj).
-/// </summary>
 internal static class TestPaths
 {
-    /// <summary>
-    /// The RideBoundRepositoryRoot value the test project writes into its assembly when that folder holds
-    /// RideBound.slnx; otherwise the nearest folder above the test binaries that holds it.
-    /// </summary>
     public static string Root()
     {
         var configured = typeof(TestPaths).Assembly

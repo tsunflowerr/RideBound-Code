@@ -33,19 +33,10 @@ public sealed record RunnerSessionResult(
         Streamed = streamed;
     }
 
-    /// <summary>
-    /// Set when the response is written part by part (the checkpoint);
-    /// <see cref="Response"/> is then null.
-    /// </summary>
     public StreamedResponse? Streamed { get; }
 }
 
-// One protocol session of the Runner: it answers the adapter's messages in order. This file holds the session
-// state, Process (which hands each message to its handler) and the error replies. The other parts of the class:
-//   RunnerSession.Messages.cs    hello, initializeRun, eventBatch and decisionApplied;
-//   RunnerSession.Decision.cs    the dispatch decision for one event batch;
-//   RunnerSession.Hashing.cs     the canonical state bytes and the inputs of the hashes;
-//   RunnerSession.Checkpoint.cs  checkpoint.
+// Một phiên Runner: nhận lần lượt thông báo của adapter và trả lời; Process chuyển từng thông báo tới hàm xử lý.
 public sealed partial class RunnerSession
 {
     private readonly CapabilityRequirementProfile _requirements;
@@ -71,12 +62,6 @@ public sealed partial class RunnerSession
 
     private CanonicalStateBytes? _committedCanonical;
 
-    /// <summary>
-    /// An online commitment session. The commitment policy file supplies the policy catalog,
-    /// the WP4 file the dispatch policy, and <paramref name="commitmentPolicyConfigurationHash"/> is the binding of
-    /// the two files that initializeRun must carry. The solver is seeded with the manifest's masterSeed;
-    /// <paramref name="solverBackedPolicy"/> replaces the OR-Tools policy in tests.
-    /// </summary>
     public RunnerSession(
         CapabilityRequirementProfile requirements,
         ICommitmentPolicyProvider commitmentPolicies,

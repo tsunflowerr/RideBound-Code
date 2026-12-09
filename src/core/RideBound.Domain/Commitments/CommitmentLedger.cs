@@ -138,13 +138,6 @@ public sealed record CommitmentLedgerAppendResult
                 dimension));
 }
 
-/// <remarks>
-/// The ledger is persistent. Each append shares the unchanged histories and keeps the
-/// set of every publication identifier, so an append does not rebuild the history map or scan
-/// every entry of every rider for a duplicate publication (on a Via job, 79,000 entries and about
-/// 27 appends per decision). The enumeration order of <see cref="Histories"/> is
-/// unspecified (hash order of the request identifiers); every reader sorts or looks up by key.
-/// </remarks>
 public sealed class CommitmentLedger
 {
     private readonly ImmutableDictionary<RequestId, RiderCommitmentHistory> _histories;
@@ -164,10 +157,6 @@ public sealed class CommitmentLedger
     public IReadOnlyDictionary<RequestId, RiderCommitmentHistory> Histories =>
         _histories;
 
-    /// <summary>
-    /// Shadow Control class of every rider with a promise, frozen at its first promise; empty
-    /// unless a shadow-allocated policy runs (the canonical state then has no shadowAllocations member).
-    /// </summary>
     public IReadOnlyDictionary<RequestId, ShadowAllocation> ShadowAllocations =>
         _shadowAllocations;
 
@@ -176,7 +165,7 @@ public sealed class CommitmentLedger
         ImmutableHashSet.Create<string>(StringComparer.Ordinal),
         ImmutableDictionary<RequestId, ShadowAllocation>.Empty);
 
-    /// <summary>Records the class of a rider whose initial promise is in this ledger; once only.</summary>
+    // Ghi nhóm Shadow cho khách đã có lần báo giờ đầu trong sổ; mỗi khách chỉ được ghi một lần.
     public CommitmentLedger WithShadowAllocation(RequestId requestId, ShadowAllocation allocation)
     {
         ArgumentNullException.ThrowIfNull(allocation);
@@ -197,6 +186,7 @@ public sealed class CommitmentLedger
             _shadowAllocations.Add(requestId, allocation));
     }
 
+    // Nhóm Shadow của khách; null nếu khách chưa được xếp nhóm.
     public ShadowAllocation? ShadowAllocationOf(RequestId requestId) =>
         _shadowAllocations.TryGetValue(requestId, out var allocation) ? allocation : null;
 
@@ -346,8 +336,6 @@ public sealed class CommitmentLedger
                 _shadowAllocations));
     }
 
-    // Every entry enters the ledger through OpenInitial or AppendRevision, which add its
-    // publication identifier here, so this is the set of every entry's identifier.
     private bool ContainsPublication(string publicationId) =>
         _publicationIds.Contains(publicationId);
 

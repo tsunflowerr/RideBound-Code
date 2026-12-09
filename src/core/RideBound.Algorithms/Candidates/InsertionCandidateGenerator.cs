@@ -73,9 +73,6 @@ public sealed partial class InsertionCandidateGenerator
 
         IReadOnlyList<RelocationCandidateLoss>? relocationLosses = null;
 
-        // G2 (WaitingRiderRelocationGenerator.cs) runs only when configured, after the ordinary
-        // search, and its candidates are appended after retention, so the ordinary sets are
-        // unchanged when it is off.
         if (options.WaitingRiderRelocation is { } relocationOptions)
         {
             var relocated = GenerateRelocations(state, requests, options, relocationOptions);
@@ -107,10 +104,6 @@ public sealed partial class InsertionCandidateGenerator
         var prunedById =
             new Dictionary<string, CandidatePruneWitness>(StringComparer.Ordinal);
 
-        // Probe the unchanged active route first. Whatever it can no
-        // longer honour on the two service-quality dimensions is exogenous by
-        // construction. The resulting relaxation is applied only to the safety
-        // no-op; every changed candidate stays strictly contractual.
         var probe = _validator.ProbeServiceQuality(
             state.Run,
             vehicle.Id,
@@ -151,13 +144,6 @@ public sealed partial class InsertionCandidateGenerator
             return VehicleGenerationResult.Failure(noOpFailure);
         }
 
-        // The relief exists to keep the safety no-op alive, and the
-        // no-op is never handed to the simulator: the adapter only submits a
-        // plan when the route actually changed. Every *changed* candidate is
-        // therefore validated against the published contractual bounds, with no
-        // relief at all. Anything looser would let RideBound propose a plan that
-        // FleetPy's own `VehiclePlan.is_feasible` rejects (a job stops on such a
-        // rejection, even when a pickup window is missed by a few milliseconds).
         var exploration = ExploreBestFirst(
             state,
             vehicle,
@@ -169,9 +155,6 @@ public sealed partial class InsertionCandidateGenerator
 
         var beforeCap = feasibleById.Values.ToArray();
 
-        // Rank once and hand the ordered result to the retainer. Ranking is the
-        // retainer's own precondition, so re-sorting the same pool inside it was
-        // pure duplicated O(n log n) on every vehicle of every epoch.
         var rankedCandidates = CandidatePortfolioRetainer.Rank(beforeCap).ToArray();
         var ranked = rankedCandidates.ToList();
 
@@ -198,10 +181,6 @@ public sealed partial class InsertionCandidateGenerator
             breaches);
     }
 
-    /// <summary>
-    /// Evaluates the unchanged active route as the safety no-op candidate, under the probed
-    /// allowance. Returns the failure witness when the route cannot be kept, otherwise null.
-    /// </summary>
     private CandidateGenerationWitness? EvaluateNoOp(
         OnlineState state,
         VehicleState vehicle,
@@ -264,8 +243,6 @@ public sealed partial class InsertionCandidateGenerator
     {
         var frontier = new PriorityQueue<ExplorationNode, SearchPriority>(
             SearchPriorityComparer.Instance);
-        // A G2 donor search has the single root D0 (the donor suffix without the moved
-        // rider). Its root-only path is D0 itself, evaluated by the caller like the no-op.
         var root = CreateNode(
             requestIndex: 0,
             relocationRoot?.Suffix ?? vehicle.Route.MutableSuffix,
@@ -360,9 +337,6 @@ public sealed partial class InsertionCandidateGenerator
 
         var baseStops = node.Suffix;
 
-        // Every child of this expansion serves exactly the same request set, so
-        // the inserted-request list is built once and shared as an immutable
-        // snapshot instead of being rebuilt per child.
         var insertedBuffer = new RequestId[node.InsertedRequestIds.Count + 1];
 
         for (var index = 0; index < node.InsertedRequestIds.Count; index++)
@@ -379,9 +353,6 @@ public sealed partial class InsertionCandidateGenerator
                  dropIndex <= baseStops.Count + 1;
                  dropIndex++)
             {
-                // Write the child suffix straight into its final array. The old
-                // form built an intermediate list per pickup slot and copied it
-                // again per drop slot, so every child paid three O(k) copies.
                 var withPair = new RouteStop[baseStops.Count + 2];
                 var source = 0;
 
@@ -413,9 +384,6 @@ public sealed partial class InsertionCandidateGenerator
         var remaining = requests.Count - node.RequestIndex;
         var potentialAccepted = node.InsertedRequestIds.Count + remaining;
 
-        // The ordinary root is the current route, so it is ranked on that route
-        // directly; a G2 donor root carries a different mutable suffix, so it
-        // (like every expanded node) is projected on its own candidate suffix.
         var route = node.RequestIndex == 0
                     && rootIsActiveRoute
             ? vehicle.Route
@@ -456,11 +424,6 @@ public sealed partial class InsertionCandidateGenerator
             suffix.ToArray(),
             Array.AsReadOnly(insertedRequestIds.ToArray()));
 
-    /// <summary>
-    /// Builds a node from a suffix array the caller has just allocated and will
-    /// not touch again, and from an already immutable inserted-request snapshot.
-    /// This avoids re-copying both sequences on the expansion hot path.
-    /// </summary>
     private static ExplorationNode CreateOwnedNode(
         int requestIndex,
         RouteStop[] ownedSuffix,
@@ -576,13 +539,6 @@ public sealed partial class InsertionCandidateGenerator
                 relocationRole));
     }
 
-    /// <summary>
-    /// A search node. <see cref="StableId"/> and the projected route are both
-    /// derived, deterministic and expensive, so they are computed at most once
-    /// and only if something actually asks for them. The frontier holds far
-    /// more nodes than the work budget can expand, and the priority comparison
-    /// only reaches the identity tie-break when every earlier key ties.
-    /// </summary>
     private sealed class ExplorationNode(
         int requestIndex,
         IReadOnlyList<RouteStop> suffix,
@@ -600,11 +556,6 @@ public sealed partial class InsertionCandidateGenerator
 
         public ForwardSlackCacheLookup? SlackLookup { get; private set; }
 
-        /// <remarks>
-        /// The digest still ends with the token "no-repair", which marked a node outside the removed
-        /// waiting-incumbent repair search (B4). Node ids order the frontier on ties, so the token
-        /// keeps that order unchanged.
-        /// </remarks>
         public string StableId => _stableId ??= $"{RequestIndex:D8}:" +
             CandidateIdentity.CreateSearchNodeDigest(
                 Suffix.Select(stop => stop.StopId.Value)
@@ -633,11 +584,6 @@ public sealed partial class InsertionCandidateGenerator
         ExplorationNode Node,
         SearchPriority Priority);
 
-    /// <summary>
-    /// The tie-break key carries the node rather than its identity string so
-    /// that the identity digest is only computed when the comparison actually
-    /// reaches it. The resulting order is unchanged.
-    /// </summary>
     private readonly record struct SearchPriority(
         int NegativePotentialAcceptedCount,
         int SlackBoundClass,

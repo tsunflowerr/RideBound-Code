@@ -5,22 +5,12 @@ using RideBound.Runner.Tests.Final;
 
 namespace RideBound.Runner.Tests.Protocol;
 
-/// <summary>
-/// The Runner host end to end on the final experiment's configuration (the T1 session FS-G2-SHRC71-CL.light-v1 of
-/// <see cref="FinalRuns"/>): in memory through <c>RunnerHost</c>, and as a child process with the final runs'
-/// argument vector. Recorded output: Fixtures/expected/FS-G2-SHRC71-CL.light-v1.txt (Runner at commit ebca912).
-/// </summary>
 public sealed class RunnerEndToEndTests
 {
     private const string Shutdown = """{"schemaVersion":"1.0.0","messageType":"shutdown","payload":{}}""";
 
     private static readonly FinalRun Run = FinalRuns.Get("FS-G2-SHRC71-CL.light-v1");
 
-    /// <summary>
-    /// The adapter's side of the session written out in advance: every decisionApplied carries the decision hash
-    /// recorded for that epoch, and the first batch is sent twice (a retry before its acknowledgement), so the
-    /// Runner repeats its first decision once.
-    /// </summary>
     [Fact]
     public async Task Final_transcript_replays_twice_in_memory_with_the_recorded_output_and_hash()
     {
@@ -132,9 +122,6 @@ public sealed class RunnerEndToEndTests
         Assert.Equal("helloAck", ReadMessageType(lines[1]));
     }
 
-    /// <summary>The scenario with a decisionApplied after every eventBatch, built from the recorded decisions the
-    /// way the adapter builds it from the Runner's, and with the first batch sent a second time before its
-    /// decisionApplied (a retry).</summary>
     private static string RecordedTranscript()
     {
         var decisions = RecordedDecisions();
@@ -181,7 +168,6 @@ public sealed class RunnerEndToEndTests
         }.ToJsonString();
     }
 
-    /// <summary>The decision lines of the T1 golden, which keeps this run's decisions verbatim.</summary>
     private static IReadOnlyList<string> RecordedDecisions() =>
         FinalRuns.RecordedLines(Run)
             .Where(line => line.StartsWith('{') && ReadMessageType(line) == "decision")

@@ -7,11 +7,6 @@ using RideBound.Domain.Validation;
 
 namespace RideBound.Algorithms.Policies;
 
-/// <summary>
-/// Generates the candidates, keeps those the optional commitment filter keeps, picks one per vehicle
-/// with <see cref="CandidateFleetSelector"/>, then checks and applies the pick with the production
-/// <see cref="SelectionApplier"/>.
-/// </summary>
 public sealed class ReferenceSelectionPolicy
 {
     private readonly InsertionCandidateGenerator _generator;

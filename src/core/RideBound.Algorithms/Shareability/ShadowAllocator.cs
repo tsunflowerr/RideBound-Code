@@ -7,19 +7,7 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Algorithms.Shareability;
 
-/// <summary>Per-cell inputs of Shadow Control (the emulator's makeCellCtx, frozen thresholds).</summary>
-/// <param name="Network">Full free-flow network.</param>
-/// <param name="Kappa">Scale F(window start) of the cell (ms per free-flow second / 1000).</param>
-/// <param name="Factors">Bin factors f_b of the cell profile (held after the last).</param>
-/// <param name="PriorOrigin">Preceding-hour Via counts per zone (zone-index order), origins.</param>
-/// <param name="PriorDestination">The same for destinations.</param>
-/// <param name="Phi">sampled / eligible of the cell.</param>
-/// <param name="Sampled">Sampled requests of the cell (prior fallback).</param>
-/// <param name="Alpha">Smoothing alpha of the zone rates.</param>
-/// <param name="Threshold">theta: a score at or below it makes the rider guaranteed.</param>
-/// <param name="NetworkNodes">Run node identifier -> network node index, for every node the run can name. The
-/// identifiers are the simulator adapter's opaque ones, not the network's own node numbers, so the map is part of
-/// the cell's input.</param>
+// Đầu vào Shadow của một lượt chạy: mạng đường, hệ số thời gian theo khung giờ, nhu cầu giờ trước, ngưỡng θ.
 public sealed record ShadowAllocationInputs(
     ShareabilityNetwork Network,
     double Kappa,
@@ -36,15 +24,7 @@ public sealed record ShadowAllocationInputs(
     long BinMilliseconds,
     IReadOnlyDictionary<string, int> NetworkNodes);
 
-/// <summary>
-/// Shadow Control classes for the riders whose first promise was published in a
-/// decision, from the staged state of that decision (the comparison emulator's scoreNewPromises in engine.js):
-/// the score context is the assigned vehicle's start, current arc, load and capacity and its route
-/// with the projected service times T and headrooms h (pickup: 0 once promised, else latest - T;
-/// drop: max(0, pickup + max ride - T), capped for a co-rider promised earlier by its remaining
-/// allowance max(0, bSH - sum|c|)). Zone rates count every request revealed so far; their causal
-/// weights use completed intervals only, as the emulator's full-cell table does.
-/// </summary>
+// Xếp nhóm Shadow cho các khách vừa được báo giờ lần đầu trong một lượt điều phối.
 public sealed class ShadowAllocator
 {
     private readonly ShadowAllocationInputs _inputs;
@@ -59,6 +39,7 @@ public sealed class ShadowAllocator
         _identity = Enumerable.Range(0, inputs.Network.NodeCount).ToArray();
     }
 
+    // Với từng khách mới: tính lịch tuyến của xe nhận khách, chấm điểm Shadow rồi ghi nhóm vào sổ cam kết.
     public OnlineState Allocate(
         OnlineState state,
         IReadOnlyCollection<RequestId> opened,
@@ -127,6 +108,7 @@ public sealed class ShadowAllocator
                 var promised = ledger.Histories.ContainsKey(riderId);
                 double headroom;
 
+                // Thời gian dư: điểm đón đã báo giờ thì 0; điểm trả của khách cũ còn bị chặn bởi hạn mức còn lại.
                 if (stop.Kind == RouteStopKind.Pickup)
                 {
                     headroom = promised ? 0 : Math.Max(0, rider.LatestPickup.Milliseconds - time);
@@ -174,6 +156,7 @@ public sealed class ShadowAllocator
         return state with { Commitments = ledger };
     }
 
+    // Cường độ nhu cầu theo vùng, tính từ mọi yêu cầu đã xuất hiện đến lúc này.
     private ZoneDemandRates Rates(OnlineState state)
     {
         var requests = state.Run.Requests.Values.ToArray();
@@ -190,7 +173,7 @@ public sealed class ShadowAllocator
             _inputs.IntervalMilliseconds);
     }
 
-    // bSH = round(aSH * slack) of a co-rider promised in an earlier decision.
+    // Hạn mức của khách đã có nhóm từ lượt trước: 0 nếu Guaranteed, cả khoảng dự phòng nếu Allowed.
     private static long Allowance(CommitmentLedger ledger, RideRequest rider)
     {
         var allocation = ledger.ShadowAllocationOf(rider.Id)
@@ -203,10 +186,11 @@ public sealed class ShadowAllocator
                 1000);
     }
 
-    // sum |c| so far: the decision-induced drop ETA charge accumulated in the ledger.
+    // Phần hạn mức đã dùng: tổng độ lớn các thay đổi giờ trả do điều phối, lấy từ sổ cam kết.
     private static long Spent(CommitmentLedger ledger, RequestId requestId) =>
         ledger.Histories[requestId].Current.BudgetAfter.DropEtaTotalMs;
 
+    // Điểm xuất phát của xe: nút đang đứng, hoặc nút cuối của cạnh đang chạy kèm giờ tới nút đó.
     private (int Node, double Time, ShareabilityArc? Arc) Start(
         VehiclePosition position,
         Domain.Validation.ITravelTimeLookup travelTimes,
@@ -217,7 +201,7 @@ public sealed class ShadowAllocator
             case NodePosition node:
                 return (NetworkNode(node.NodeId), evaluationTime.Milliseconds, null);
             case EdgeProgressPosition edge:
-                // RouteScheduleProjector's start: the rest of the edge, rounded up, as a driven leg.
+                // Thời gian đi nốt phần cạnh còn lại, làm tròn lên, giống cách RouteScheduleProjector tính.
                 if (!travelTimes.TryGetTravelTime(edge.FromNodeId, edge.ToNodeId, out var full))
                 {
                     throw new InvalidOperationException("The current edge is not in the snapshot.");
@@ -235,6 +219,7 @@ public sealed class ShadowAllocator
         }
     }
 
+    // Đổi mã nút của lượt chạy sang chỉ số nút trong mạng dùng để tính điểm.
     internal int NetworkNode(NodeId node) =>
         _inputs.NetworkNodes.TryGetValue(node.Value, out var index)
             ? index

@@ -6,17 +6,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Domain.Validation;
 
-/// <param name="ServiceQuality">
-/// Relaxation of the service-quality dimensions for this vehicle, obtained from
-/// <see cref="PhysicalPlanValidator.ProbeServiceQuality"/>. <c>null</c> means the
-/// published contractual bounds apply unchanged, which is the behaviour of every
-/// call site that does not probe.
-/// </param>
-/// <param name="Relocation">
-/// The one waiting rider this decision moves between vehicles (G2). The receiver may then
-/// carry the donor's rider and the donor must drop it; <c>null</c> keeps every accepted rider
-/// on its vehicle, which is the behaviour of every call site without relocation.
-/// </param>
 public sealed record PhysicalValidationContext(
     RideBoundRun State,
     VehicleId VehicleId,
@@ -60,16 +49,6 @@ public sealed class PhysicalPlanValidator
     public PhysicalValidationResult Validate(PhysicalValidationContext context) =>
         Validate(context, observed: null);
 
-    /// <summary>
-    /// Projects a vehicle's <em>unchanged</em> active route under the current
-    /// travel snapshot and reports every service-quality deadline it no longer
-    /// meets. Nothing here is a decision: the route is the one already in force,
-    /// so a breach it produces is exogenous by construction.
-    ///
-    /// <para>Structural violations are not relaxed. If the active route fails
-    /// one, the probe fails closed and the caller must keep treating it as a
-    /// defect.</para>
-    /// </summary>
     public ServiceQualityProbeResult ProbeServiceQuality(
         RideBoundRun state,
         VehicleId vehicleId,
@@ -105,18 +84,6 @@ public sealed class PhysicalPlanValidator
             : ServiceQualityProbeResult.Failure(result.Witness!);
     }
 
-    /// <summary>
-    /// Validates a candidate route under the vehicle's own exogenous relief:
-    /// the probe is derived from the unchanged active route, so the
-    /// relaxation admits exactly the deadlines traffic has already broken and
-    /// nothing the candidate breaks itself. Call sites that re-check a route the
-    /// generator produced must use this, otherwise a candidate the generator
-    /// legitimately kept would be rejected downstream.
-    /// </summary>
-    /// <param name="relocation">
-    /// The decision's waiting-rider relocation, if any. The relief still comes from this
-    /// vehicle's own active route, so a rider moved onto a receiver gets none there.
-    /// </param>
     public PhysicalValidationResult ValidateWithExogenousRelief(
         RideBoundRun state,
         VehicleId vehicleId,
@@ -471,9 +438,6 @@ public sealed class PhysicalPlanValidator
 
         if (observed is not null)
         {
-            // Probe pass: the route is the one already in force, so a missed
-            // window here is exogenous. Record it and keep going rather than
-            // deleting the safety no-op.
             if (time.Milliseconds > request.LatestPickup.Milliseconds)
             {
                 observed.Add(
@@ -605,8 +569,6 @@ public sealed class PhysicalPlanValidator
 
         var rideTime = time.Milliseconds - pickupTime.Value.Milliseconds;
 
-        // A negative ride time is a precedence defect, not traffic, and is never
-        // relaxed or observed.
         if (rideTime < 0)
         {
             return Fail(
@@ -709,10 +671,6 @@ public sealed class PhysicalPlanValidator
         return RequestResolution.Success(request);
     }
 
-    /// <summary>
-    /// True only for the declared relocation itself: the waiting rider, still assigned to the
-    /// declared donor in the validated state, carried by the declared receiver.
-    /// </summary>
     private static bool IsDeclaredRelocation(
         WaitingRiderRelocation? relocation,
         RideRequest request,
@@ -821,8 +779,6 @@ public sealed class PhysicalPlanValidator
         return PhysicalValidationResult.Feasible;
     }
 
-    // A driven leg (or the rest of the current edge): the lookup's arrival, which a planning
-    // forecast may stretch; service durations stay plain additions (TryAdvance).
     private static SimTime? TryArrive(
         PhysicalValidationContext context,
         SimTime time,

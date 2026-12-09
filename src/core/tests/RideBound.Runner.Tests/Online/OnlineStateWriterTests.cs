@@ -13,10 +13,6 @@ using RideBound.Runner.StateAudit;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// The checkpoint's online-state bytes on hand-built states: the Runner's canonical writer agrees with the independent
-/// reference path on breaches, late pickups and Shadow allocations, and leaves out the members a state does not use.
-/// </summary>
 public sealed class OnlineStateWriterTests
 {
     [Fact]

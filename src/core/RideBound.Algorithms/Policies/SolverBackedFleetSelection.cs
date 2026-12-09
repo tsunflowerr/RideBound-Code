@@ -46,11 +46,6 @@ public static class SolverBackedSelectionFailureCodes
         "SOLVER_DID_NOT_PRODUCE_SELECTION";
 }
 
-/// <summary>
-/// Maps the exact policy objective hierarchy onto the portable assignment model.
-/// Stable candidate-ID tie-breaking is represented as one ordered rank objective
-/// per canonical vehicle, avoiding a weighted scalar or solver enumeration order.
-/// </summary>
 public sealed class SolverBackedFleetSelector
 {
     private readonly ICandidateSelectionSolver _solver;
@@ -206,9 +201,6 @@ public sealed class SolverBackedFleetSelector
                     "operational-cost",
                     candidate => candidate.Schedule.OperationalCost));
 
-            // G2 "prefer-keep" (the emulator's pickFrom in engine.js): among equal cost, fewer relocation
-            // candidates win before the identity tie-break. Added only when a G2 option exists,
-            // so a decision without one has no such level.
             if (allCandidates.Any(candidate => candidate.RelocationRole is not null))
             {
                 objectives.Add(

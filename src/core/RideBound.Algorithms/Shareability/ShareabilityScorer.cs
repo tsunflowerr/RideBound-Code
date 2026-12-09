@@ -1,17 +1,12 @@
 namespace RideBound.Algorithms.Shareability;
 
-/// <summary>One stop of the vehicle route at the rider's first promise.</summary>
-/// <param name="Node">Local (cell) node.</param>
-/// <param name="IsPickup">Pickup (true) or drop (false).</param>
-/// <param name="ProjectedTime">Projected service time T (ms).</param>
-/// <param name="Headroom">Headroom h of the stop (ms), C_v(s_i) of Eq. 3-4.</param>
-/// <param name="Party">Riders boarding or alighting.</param>
+// Một điểm dừng trên tuyến: nút, đón hay trả, giờ phục vụ dự kiến, thời gian dư và số khách.
 public sealed record ShareabilityStop(int Node, bool IsPickup, double ProjectedTime, double Headroom, int Party);
 
-/// <summary>The arc the vehicle is driving: its start node (local) and progress in permille (1..999).</summary>
+// Cạnh xe đang chạy: nút đầu cạnh và phần đã đi (phần nghìn).
 public sealed record ShareabilityArc(int From, int Permille);
 
-/// <summary>Context of one score: the vehicle and its route when the target rider is first promised.</summary>
+// Bối cảnh chấm điểm: xe và tuyến của xe lúc khách được báo giờ lần đầu.
 public sealed record ShareabilityContext(
     double EvaluationTime,
     int Bin,
@@ -25,11 +20,7 @@ public sealed record ShareabilityContext(
     int DropIndex,
     double Dwell);
 
-/// <summary>
-/// Cell parameters: full-network scale kappa * f_b (ms per free-flow second / 1000), the cell's
-/// local -> network node map, the pickup window Omega_p (ms), the instant stride (ms, 0 = none),
-/// the zone demand rates, and causal or oracle use of them.
-/// </summary>
+// Tham số của lượt chạy: hệ số thời gian, bảng đổi nút, khung đón, bước lấy mẫu, cường độ nhu cầu theo vùng.
 public sealed record ShareabilityCell(
     double Kappa,
     IReadOnlyList<double> Factors,
@@ -39,7 +30,7 @@ public sealed record ShareabilityCell(
     ZoneDemandRates Rates,
     bool Oracle);
 
-/// <summary>Score S = waiting part S^w + driving part S^d, with the instant counts.</summary>
+// Điểm S = phần lúc chờ S^w + phần lúc đi xe S^d, kèm số mốc thời gian đã cộng.
 public sealed record ShareabilityScore(
     double Score,
     double Waiting,
@@ -50,26 +41,9 @@ public sealed record ShareabilityScore(
     int MainNodes,
     int ArcInstants);
 
-/// <summary>
-/// Time-integrated shareability score of a rider at its first promise (Elmi, Moylan,
-/// Alonso-Mora and Fielbaum 2026, Eq. 3-4, 9, 11), ported from the comparison emulator's
-/// production scorer (sscore.js makeScorer) operation for operation, so that the
-/// IEEE double results are identical:
-/// <list type="bullet">
-/// <item>main nodes: vehicle start + route stops, consecutive coincident stops merged;</item>
-/// <item>section k = main node k-1 -> k; section 0 = rest of the arc being driven;</item>
-/// <item>headroom H[k] = minimum stop headroom from the first stop of main node k on;</item>
-/// <item>drop shadow: union of the remaining section ellipses; pickup shadow: the next two
-/// sections, reachable within Omega_p;</item>
-/// <item>instant value S(t) = sum_z lambdaO_z |N_PU in z| / |N_z| + sum_z lambdaD_z |N_DO in z| / |N_z|,
-/// integrated over main and intermediate node instants; instants up to the pickup main node
-/// count as waiting.</item>
-/// </list>
-/// Pure and passive: reads the context, never changes a decision.
-/// </summary>
+// Tính điểm khả năng đi chung S_r của một khách (Elmi và cộng sự 2026), từng phép tính giống src/datagen/sscore.js.
 public sealed class ShareabilityScorer
 {
-    /// <summary>The emulator's rate interval (sscore.js IV_MS); scoring uses the rates' own interval.</summary>
     public const double IntervalMilliseconds = ZoneDemandRates.DefaultIntervalMilliseconds;
 
     private readonly ShareabilityNetwork network;
@@ -100,7 +74,7 @@ public sealed class ShareabilityScorer
         this.cell = cell;
     }
 
-    /// <summary>Largest integer d with fl(g*d) &lt;= H; -1 if none; +Infinity if H is +Infinity.</summary>
+    // Số nguyên d lớn nhất để g*d (tính bằng số thực) không vượt h; -1 nếu không có, vô cực nếu h vô cực.
     internal static double DMaxMul(double g, double h)
     {
         if (double.IsPositiveInfinity(h))
@@ -132,7 +106,7 @@ public sealed class ShareabilityScorer
         return d;
     }
 
-    /// <summary>Largest integer d with fl(rem + fl(g*d)) &lt;= Omega; -1 if none.</summary>
+    // Số nguyên d lớn nhất để rem + g*d (tính bằng số thực) không vượt omega; -1 nếu không có.
     internal static double DMaxAdd(double g, double remaining, double omega)
     {
         if (!(remaining <= omega))
@@ -159,10 +133,7 @@ public sealed class ShareabilityScorer
         return d;
     }
 
-    /// <summary>
-    /// Scores the target rider of the context in four steps: main nodes, section shadows, the instants on the rest
-    /// of the current arc, then the instants of every section up to the target's drop.
-    /// </summary>
+    // Bốn bước: tìm nút chính, dựng vùng Shadow từng đoạn, cộng điểm trên cạnh đang chạy, rồi trên các đoạn tới điểm trả.
     public ShareabilityScore Score(ShareabilityContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -179,7 +150,7 @@ public sealed class ShareabilityScorer
             throw new ArgumentException("Target stops are not on the route.", nameof(context));
         }
 
-        // driving time per free-flow second in this bin (ms)
+        // Thời gian chạy (ms) ứng với mỗi giây chạy tự do trong khung giờ này.
         var g = cell.Kappa * cell.Factors[Math.Min(context.Bin, cell.Factors.Count - 1)] * 1000;
         var main = FindMainNodes(context, cell.GlobalOf);
         CheckTimes(main, context.EvaluationTime);
@@ -205,10 +176,7 @@ public sealed class ShareabilityScorer
             arcInstants);
     }
 
-    /// <summary>
-    /// Main nodes of a route: Node, Arrival, Departure and FirstStop (-1 for the vehicle start) per main node, and
-    /// the main nodes PickupMain (kP) and DropMain (kK) of the target's pickup and drop.
-    /// </summary>
+    // Các nút chính của tuyến với giờ đến, giờ đi; kP và kK là nút chính của điểm đón và điểm trả khách đang xét.
     private sealed record MainNodes(
         List<int> Node,
         List<double> Arrival,
@@ -217,7 +185,7 @@ public sealed class ShareabilityScorer
         int PickupMain,
         int DropMain);
 
-    // main nodes: the vehicle start, then the route stops, consecutive stops at one node merged
+    // Nút chính: vị trí xuất phát của xe rồi các điểm dừng; các điểm dừng liền nhau tại cùng một nút được gộp.
     private static MainNodes FindMainNodes(ShareabilityContext context, IReadOnlyList<int> globalOf)
     {
         var stops = context.Stops;
@@ -262,7 +230,7 @@ public sealed class ShareabilityScorer
         return new MainNodes(mainNode, arrival, departure, firstStop, kP, kK);
     }
 
-    // the vehicle leaves its start at or after the evaluation time, and main-node times never decrease
+    // Kiểm tra: xe rời điểm xuất phát không sớm hơn lúc chấm điểm, và giờ tại các nút chính không giảm.
     private static void CheckTimes(MainNodes main, double evaluationTime)
     {
         var (_, arrival, departure, _, _, kK) = main;
@@ -280,11 +248,7 @@ public sealed class ShareabilityScorer
         }
     }
 
-    /// <summary>
-    /// The sections of one route up to the target's drop main node kK (section k = main node k-1 -> k, section 0 =
-    /// rest of the arc being driven) with their headroom, load and ellipse, and from them the instant value S(t)
-    /// of the vehicle at a main node or at an intermediate node.
-    /// </summary>
+    // Các đoạn tuyến tới điểm trả khách: thời gian dư, số khách trên xe, vùng elip từng đoạn; từ đó tính S(t).
     private sealed class RouteShadow
     {
         private readonly int n;
@@ -336,7 +300,7 @@ public sealed class ShareabilityScorer
             dPickup = DMaxMul(g, omega);
             dMaxSection = new double[kK + 2];
 
-            // full-section ellipses R_k (mask + node list)
+            // Vùng elip R_k của cả đoạn (mặt nạ và danh sách nút).
             masks = new byte[kK + 2][];
             lists = new int[kK + 2][];
             lists[kK + 1] = [];
@@ -347,7 +311,7 @@ public sealed class ShareabilityScorer
                 (masks[k], lists[k]) = Ellipse(mainNode[k - 1], mainNode[k], dMaxSection[k], scratch);
             }
 
-            // section 0: ellipse of the whole arc a0 -> M[0] when the vehicle is mid-arc
+            // Đoạn 0: elip của cả cạnh a0 -> M[0] khi xe đang ở giữa cạnh.
             var arc = context.Arc;
             if (arc is not null)
             {
@@ -369,7 +333,7 @@ public sealed class ShareabilityScorer
             maxSection = LargestSections();
             unionCount = SuffixUnionCounts();
 
-            // The rate interval is the one the rates were binned with (the emulator's 600 s).
+            // Dùng đúng độ dài khoảng đã dùng khi đếm nhu cầu (600 s, như bản mô phỏng đối chiếu).
             rates = cell.Rates;
             interval = rates.IntervalMilliseconds;
             oracle = cell.Oracle;
@@ -378,7 +342,7 @@ public sealed class ShareabilityScorer
             dropCount = new int[zones];
         }
 
-        // vehicle at main node M[k] after service (k < kK): sigma1 = section k+1, sigma2 = section k+2
+        // Xe ở nút chính M[k] sau khi phục vụ (k < kK): sigma1 = đoạn k+1, sigma2 = đoạn k+2.
         public double AtMain(int k, double t)
         {
             var w = WeightsAt(t);
@@ -425,8 +389,7 @@ public sealed class ShareabilityScorer
             return ZoneSum(w.Origin, pickupCount) + ZoneSum(w.Destination, dropCount);
         }
 
-        // vehicle at intermediate node x of section k: sigma1 = (x -> M[k]) with H[k], sigma2 = section k+1
-        // (k = 0: x on the rest of the current arc, sigma1 = (x -> M[0]) with H[0], sigma2 = section 1)
+        // Xe ở nút trung gian x của đoạn k: sigma1 = (x -> M[k]) với H[k], sigma2 = đoạn k+1.
         public double AtIntermediate(int k, int x, double t)
         {
             var w = WeightsAt(t);
@@ -483,7 +446,7 @@ public sealed class ShareabilityScorer
             return ZoneSum(w.Origin, pickupCount) + ZoneSum(w.Destination, dropCount);
         }
 
-        // section headroom H[k]: suffix minimum of the stop headrooms, from the first stop of main node k on
+        // Thời gian dư H[k] của đoạn: nhỏ nhất trong thời gian dư các điểm dừng từ nút chính k trở đi.
         private static double[] SectionHeadroom(IReadOnlyList<ShareabilityStop> stops, List<int> firstStop, int kK)
         {
             var m = stops.Count;
@@ -504,7 +467,7 @@ public sealed class ShareabilityScorer
             return headroom;
         }
 
-        // section loads: load on section k after serving every stop before main node k
+        // Số khách trên xe ở đoạn k, sau khi phục vụ mọi điểm dừng trước nút chính k.
         private static int[] SectionLoads(
             IReadOnlyList<ShareabilityStop> stops, int initialLoad, List<int> firstStop, int kK)
         {
@@ -524,7 +487,7 @@ public sealed class ShareabilityScorer
             return load;
         }
 
-        // ellipse of the section a -> b: the nodes whose detour D[a][node] + D[node][b] - D[a][b] is at most dm
+        // Elip của đoạn a -> b: các nút mà quãng đi vòng D[a][nút] + D[nút][b] - D[a][b] không quá dm.
         private (byte[] Mask, int[] Nodes) Ellipse(int a, int b, double dm, int[] scratch)
         {
             var rowA = a * n;
@@ -544,7 +507,7 @@ public sealed class ShareabilityScorer
             return (mask, scratch[..count]);
         }
 
-        // largest[node] = largest section containing node
+        // largest[nút] = đoạn có chỉ số lớn nhất chứa nút đó.
         private int[] LargestSections()
         {
             var largest = new int[n];
@@ -559,7 +522,7 @@ public sealed class ShareabilityScorer
             return largest;
         }
 
-        // per-zone node counts of the suffix unions U[k] = sections k..kK (U[kK + 1] is empty)
+        // Số nút theo vùng của hợp U[k] = các đoạn k..kK (U[kK + 1] rỗng).
         private int[][] SuffixUnionCounts()
         {
             var inUnion = new bool[n];
@@ -583,10 +546,11 @@ public sealed class ShareabilityScorer
             return counts;
         }
 
-        // zone weights at time t: the causal ones of the evaluation time, or the oracle ones of t's rate interval
+        // Trọng số vùng tại t: trọng số nhân quả của lúc chấm điểm, hoặc trọng số biết trước của khoảng chứa t.
         private ZoneWeights WeightsAt(double t) =>
             oracle ? rates.Oracle((long)Math.Floor(t / interval)) : causalWeights!;
 
+        // Tổng theo vùng: trọng số của vùng nhân số nút của vùng đó.
         private static double ZoneSum(IReadOnlyList<double> weights, int[] counts)
         {
             var sum = 0.0;
@@ -602,10 +566,7 @@ public sealed class ShareabilityScorer
         }
     }
 
-    /// <summary>
-    /// Running integral of S(t) over the instants: each instant adds S(t) * (t - previous instant) / 1000 to the
-    /// waiting part (up to the target's pickup main node) or to the driving part.
-    /// </summary>
+    // Cộng dồn S(t) qua các mốc: mỗi mốc cộng S(t) * (t - mốc trước) / 1000 vào phần chờ hoặc phần đi xe.
     private sealed class Integral
     {
         public Integral(double evaluationTime)
@@ -642,7 +603,7 @@ public sealed class ShareabilityScorer
         }
     }
 
-    // instants at the nodes of the current arc still ahead of the vehicle (section 0); returns their number
+    // Các mốc tại những nút của cạnh đang chạy mà xe chưa qua (đoạn 0); trả về số mốc.
     private int IntegrateArc(ShareabilityContext context, MainNodes main, RouteShadow shadow, Integral integral)
     {
         var (mainNode, arrival, _, _, _, _) = main;
@@ -666,7 +627,7 @@ public sealed class ShareabilityScorer
         var kept = integral.Previous;
         for (var j = 1; j < path.Length - 1; j++)
         {
-            // > 0 exactly when the free-flow fraction of path[j] is beyond permille / 1000
+            // > 0 đúng khi nút path[j] nằm phía trước vị trí của xe trên cạnh (vượt quá permille / 1000).
             var numerator = 1000 * d[a0 * n + path[j]] - permille * dab;
             if (numerator <= 0)
             {
@@ -687,8 +648,7 @@ public sealed class ShareabilityScorer
         return arcInstants;
     }
 
-    // instants at main node M[0], then at the intermediate nodes and the end main node of sections 1..kK;
-    // instants up to the pickup main node kP count as waiting
+    // Các mốc tại M[0], rồi tại nút trung gian và nút cuối của đoạn 1..kK; mốc tới nút đón kP tính vào phần chờ.
     private void IntegrateSections(MainNodes main, RouteShadow shadow, Integral integral)
     {
         var (mainNode, arrival, departure, _, kP, kK) = main;

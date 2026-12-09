@@ -30,31 +30,12 @@ public sealed class Wp4RunnerConfiguration
         "planningForecast",
         "shadowAllocation");
 
-    /// <summary>
-    /// Optional; omitted means every projected leg is the snapshot
-    /// time. `{ "profile": [f0, f1, …], "binMs": 900000 }`
-    /// turns on the closed-loop planning forecast (<see cref="TravelTimeForecast"/>): the
-    /// profile is the forecast traffic factor of each bin from the run start, held after the
-    /// last value. Only the dispatcher's projections change; the simulator moves vehicles as
-    /// it does without a forecast.
-    /// </summary>
     private static readonly IReadOnlySet<string> PlanningForecastFields = Fields(
         "profile",
         "binMs");
 
-    /// <summary>
-    /// `auditHash` omitted or `light-v1` binds each decision to the event batch and the state
-    /// identity only (epoch, next event sequence, simulation time), with its own decision-hash
-    /// domain; the checkpoint hash still covers the whole state. Any other value is refused.
-    /// </summary>
     public const string LightAuditHash = "light-v1";
 
-    /// <summary>
-    /// Keys that the final files set to the one value the Runner supports. Each names a behaviour that is fixed in the
-    /// code: a promise opens at the booking confirmation; a vehicle whose safety no-op a commitment gate rejects fails
-    /// closed; a boarding after the latest pickup is recorded (the FleetPy adapter reads the same key and then leaves
-    /// service windows to the Runner); the C1 ranking is cost-first.
-    /// </summary>
     private static readonly (string Name, string Value)[] FixedRootValues =
     [
         ("initialPromiseTrigger", "booking-confirmation"),
@@ -119,10 +100,6 @@ public sealed class Wp4RunnerConfiguration
     /// <summary>The planning forecast of `planningForecast`; null when the key is omitted.</summary>
     public TravelTimeForecast? PlanningForecast { get; }
 
-    /// <summary>
-    /// Shadow Control inputs of `shadowAllocation`; null when the key is omitted. A
-    /// commitment policy with `dropEtaShadowAllocation` needs them, and they need such a policy.
-    /// </summary>
     public ShadowAllocationInputs? ShadowAllocation { get; }
 
     public Sha256Hex BindToCommitmentConfiguration(
@@ -246,8 +223,6 @@ public sealed class Wp4RunnerConfiguration
                     "planningForecast.profile must be a non-empty array.");
             }
 
-            // Canonical JSON holds integers only, so each factor is the shortest decimal string
-            // of the double (as JavaScript writes it); parsing it returns that exact double.
             var profile = profileElement.EnumerateArray()
                 .Select(value =>
                     value.ValueKind == JsonValueKind.String
@@ -285,9 +260,6 @@ public sealed class Wp4RunnerConfiguration
             shadowAllocation = ShadowAllocationConfiguration.Read(shadowElement);
         }
 
-        // G2 needs both halves: candidates that move a waiting rider, and a policy that lets the
-        // rider change vehicle. Either alone would be silently inert, so both are required
-        // together.
         var relocatingPolicies = commitmentConfiguration.PolicyIds
             .Count(id => commitmentConfiguration.TryGetPolicy(id, out var policy)
                 && policy.WaitingRiderRelocation);
@@ -307,8 +279,6 @@ public sealed class Wp4RunnerConfiguration
                 + "'candidateGeneration.waitingRiderRelocation'.");
         }
 
-        // Shadow classes are assigned for every rider of a run, so every policy is
-        // shadow-allocated when the inputs are given, and the inputs are given when one is.
         var shadowPolicies = commitmentConfiguration.PolicyIds
             .Count(id => commitmentConfiguration.TryGetPolicy(id, out var policy)
                 && policy.DropEtaShadowAllocation);
@@ -344,13 +314,9 @@ public sealed class Wp4RunnerConfiguration
             GenerationRequiredFields,
             path);
 
-        // The schedule is always earliest-feasible and candidates are always kept by the service-set stability
-        // portfolio; the final files name both.
         RequireValue(element, "scheduleStrategy", "earliest-feasible", path);
         RequireValue(element, "retentionStrategy", "service-set-stability-portfolio-v1", path);
 
-        // G2 (waiting-rider relocation). Absent means off. The target cap is optional: absent means every other
-        // vehicle.
         WaitingRiderRelocationGenerationOptions? relocation = null;
 
         if (element.TryGetProperty("waitingRiderRelocation", out var relocationElement))

@@ -5,12 +5,6 @@ using System.Threading.Channels;
 
 namespace RideBound.Runner.Tests.Final;
 
-/// <summary>
-/// Runs the Runner as a child process (<c>dotnet RideBound.Runner.dll</c>, the way the simulator adapter starts
-/// it) and talks NDJSON to it: input lines are sent in order, and after every <c>eventBatch</c> the driver waits
-/// for the Runner's answer. A decision is acknowledged with <c>decisionApplied</c> carrying its decisionHash, as
-/// the adapter does; an error for that epoch gets no acknowledgement. Standard output is kept byte for byte.
-/// </summary>
 internal static class RunnerProcess
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);

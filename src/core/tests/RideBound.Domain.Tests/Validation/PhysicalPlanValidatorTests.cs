@@ -489,9 +489,6 @@ public sealed class PhysicalPlanValidatorTests
     {
         var state = WaitingRun(TestData.PendingRequest(maxRideTimeMs: 50));
 
-        // Detour n-1 -> n-2 -> n-1 -> n-2 before the drop. The relief only
-        // covers the 100 ms the unchanged route already realizes, so the extra
-        // 200 ms this candidate adds is still charged to the decision.
         var candidate = state.Vehicles[TestData.VehicleOne]
             .Route
             .ReplaceMutableSuffix(
@@ -569,8 +566,6 @@ public sealed class PhysicalPlanValidatorTests
         Assert.Equal(50, allowance.LatestPickupBound(new RequestId("r-1"), 50));
         Assert.Equal(50, allowance.MaxRideTimeBound(new RequestId("r-2"), 50));
 
-        // Relief never tightens a bound either: a contractual limit above the
-        // exogenous value wins.
         Assert.Equal(400, allowance.MaxRideTimeBound(new RequestId("r-1"), 400));
     }
 

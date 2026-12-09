@@ -3,11 +3,6 @@ using RideBound.Domain.Common;
 
 namespace RideBound.Algorithms.Tests.Shareability;
 
-/// <summary>
-/// Run node identifiers are the simulator adapter's opaque ones (node- + SHA-256 of the FleetPy
-/// node, such as "node-825512e8…"), not "node-%06d" network numbers, so the allocator reads
-/// them through the cell's networkNodes map and never parses them.
-/// </summary>
 public sealed class ShadowAllocatorNodeMapTests
 {
     private const string Opaque = "node-825512e813deba6eb575fedefddfd4109f5cf0be2a99003d0958a506283f57f1";

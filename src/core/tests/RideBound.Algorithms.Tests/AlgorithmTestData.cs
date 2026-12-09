@@ -21,9 +21,6 @@ internal static class AlgorithmTestData
     public static readonly NodeId NodeTwo = new("node-2");
     public static readonly NodeId NodeThree = new("node-3");
 
-    /// <summary>
-    /// Generation limits the small test states fit in (100,000 candidates, 2 new requests).
-    /// </summary>
     public static CandidateGenerationOptions SmallGeneration { get; } = new(100_000, 2);
 
     public static OnlineState CreateState(

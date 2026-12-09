@@ -5,11 +5,6 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Domain.Tests.Commitments;
 
-/// <summary>
-/// A ratcheted ETA lock rejects only movement that makes the
-/// promise later, matching the one-sided guarantee used in the ride-pooling
-/// literature. An exact lock keeps rejecting any movement at all.
-/// </summary>
 public sealed class CommitmentRatchetLockTests
 {
     private static readonly RequestId Request = new("request-1");

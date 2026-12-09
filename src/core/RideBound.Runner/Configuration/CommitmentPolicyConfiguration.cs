@@ -256,8 +256,6 @@ public sealed class CommitmentPolicyConfiguration :
         return locks;
     }
 
-    // The commitment integer readers keep their own error text ("canonical non-negative integer"),
-    // which differs from the WP4 parser's.
     private static long NonNegativeInteger(
         JsonElement element,
         string propertyName)

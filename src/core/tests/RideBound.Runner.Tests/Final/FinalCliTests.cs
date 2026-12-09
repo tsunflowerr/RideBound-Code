@@ -1,10 +1,5 @@
 namespace RideBound.Runner.Tests.Final;
 
-/// <summary>
-/// T2: the command line of the Runner. It accepts exactly the form the final runs used
-/// (FinalRun.Arguments), with or without the trailing line limit. Every other form, including the older ones (the
-/// online and conformance modes, no arguments, and the shorter commitment forms), exits 64 without reading stdin.
-/// </summary>
 public sealed class FinalCliTests
 {
     private const string Hello =

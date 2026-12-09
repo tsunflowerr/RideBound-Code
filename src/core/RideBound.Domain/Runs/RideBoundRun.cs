@@ -364,12 +364,6 @@ public sealed class RideBoundRun
             : FromFailure(updated.Failure!);
     }
 
-    /// <summary>
-    /// Moves one waiting rider from its vehicle (donor) to <paramref name="receiverVehicleId"/>
-    /// in one step: the request's assignment and both accepted sets change together. Both
-    /// routes must already be applied: the donor route has no remaining stop of the rider and
-    /// the receiver's mutable suffix has its pickup before its drop, once each.
-    /// </summary>
     public DomainResult<RideBoundRun> ReassignWaitingRequest(
         RequestId requestId,
         VehicleId receiverVehicleId)

@@ -77,13 +77,6 @@ public static class CheckpointPayloadCodec
         return hash!;
     }
 
-    /// <summary>
-    /// The same hash as <see cref="CalculateHash(CheckpointContent)"/> for a content whose
-    /// online state is given as canonical bytes, in parts, so a Via-sized state is hashed without
-    /// being copied. <paramref name="shell"/> carries an empty object as its online state; the
-    /// canonical content is the shell's with that empty object replaced by
-    /// <paramref name="canonicalOnlineState"/>, which must already be canonical JSON.
-    /// </summary>
     public static Sha256Hex CalculateHash(
         CheckpointContent shell,
         IReadOnlyList<ReadOnlyMemory<byte>> canonicalOnlineState)
@@ -122,11 +115,6 @@ public static class CheckpointPayloadCodec
         return result!;
     }
 
-    /// <summary>
-    /// The payload of <paramref name="shell"/> under a hash computed for the full
-    /// content (<see cref="CalculateHash(CheckpointContent, IReadOnlyList{ReadOnlyMemory{byte}})"/>).
-    /// <see cref="Encode"/> cannot be used because it checks the hash against the shell.
-    /// </summary>
     public static byte[] EncodeShell(Sha256Hex checkpointHash, CheckpointContent shell)
     {
         ArgumentNullException.ThrowIfNull(checkpointHash);
@@ -143,11 +131,6 @@ public static class CheckpointPayloadCodec
             });
     }
 
-    /// <summary>
-    /// Splits canonical JSON at the value of its one <c>"onlineState":{}</c> member: the bytes up
-    /// to and including <c>"onlineState":</c>, and the bytes after <c>{}</c>. In canonical JSON a
-    /// quote inside a string is escaped, so the member text can only be the member itself.
-    /// </summary>
     public static (ReadOnlyMemory<byte> Before, ReadOnlyMemory<byte> After) SplitAtEmptyOnlineState(
         byte[] canonical)
     {

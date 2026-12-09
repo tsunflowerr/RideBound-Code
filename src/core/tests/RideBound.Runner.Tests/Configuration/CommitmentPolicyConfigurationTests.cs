@@ -114,10 +114,6 @@ public sealed class CommitmentPolicyConfigurationTests
     [Fact]
     public void Drop_eta_deadline_given_as_a_string_is_rejected()
     {
-        // The shared integer reader used for every integer field of this file
-        // calls TryGetInt64, which throws
-        // InvalidOperationException on a string element. That is the reader's
-        // existing behaviour; Program catches it and exits with code 64.
         Assert.ThrowsAny<InvalidOperationException>(
             () => CommitmentPolicyConfiguration.Decode(
                 PolicyJson("\"dropEtaDeadlineSlackPermille\":\"350\"")));
@@ -184,9 +180,6 @@ public sealed class CommitmentPolicyConfigurationTests
     [Fact]
     public void The_archived_reference_configuration_keeps_its_hash_and_the_relaxed_deadline_off()
     {
-        // wp14-c1-h6-reference-v1.json is the C-30 configuration of the archived T3.8 runs, without the
-        // commitment dimensions that only recorded; its canonical hash must not move. Adding a deadline
-        // gives a different configuration, so the arms of a comparison stay distinguishable.
         var reference = File.ReadAllText(Path.Combine(
             TestPaths.Root(),
             "configs",

@@ -5,12 +5,6 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Domain.Tests.Commitments;
 
-/// <summary>
-/// Research probe for the slack-proportional budgets of Elmi et al. (2026) Ordinary Control:
-/// each rider's budget is
-/// round(alpha * max(0, pickup0 + maxRide - drop0)), fixed at the first promise. It is used either
-/// as the rider's drop_eta_total_ms hard limit (rule C, RCE) or as its deadline slack (EO, EOHZ).
-/// </summary>
 public sealed class CommitmentSlackProportionalTests
 {
     private const long PickupAnchor = 100_000;

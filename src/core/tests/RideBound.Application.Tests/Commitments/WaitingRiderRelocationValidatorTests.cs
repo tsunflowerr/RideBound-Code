@@ -11,11 +11,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// Waiting-rider relocation (G2) through the real validator and ledger. Two vehicles start at
-/// n-0; the rider waits on v-1 (pickup 1100 ms, drop 1200 ms). The candidate clears v-1 and puts
-/// the same two stops on v-2, so a move costs the rider nothing unless v-2 is made slower.
-/// </summary>
 public sealed class WaitingRiderRelocationValidatorTests
 {
     private const long Now = 1_000;
@@ -122,8 +117,6 @@ public sealed class WaitingRiderRelocationValidatorTests
     [Fact]
     public void A_half_move_without_the_reassignment_is_still_a_reassignment_violation()
     {
-        // Routes changed but the request still names the donor: the receiver carries a rider
-        // that is not its own, exactly as before relocation existed.
         var context = Decision(Policy(relocation: true));
         var run = context.CandidateState.Run
             .UpdateVehicleRoute(Donor, Replace(context.CandidateState.Run.Vehicles[Donor].Route, [])).Value!
@@ -162,10 +155,6 @@ public sealed class WaitingRiderRelocationValidatorTests
         new(new StopId("drop" + suffix), ApplicationTestData.NodeTwo, RouteStopKind.DropOff, requestId, new Duration(0)),
     ];
 
-    /// <summary>
-    /// The decision at <see cref="Now"/>: every rider waits on v-1 with its first promise open,
-    /// v-2 is empty; the candidate state equals the reduced state.
-    /// </summary>
     private static CommitmentValidationContext Decision(CommitmentPolicy policy, RideRequest? second = null)
     {
         var request = ApplicationTestData.Request();
@@ -226,7 +215,6 @@ public sealed class WaitingRiderRelocationValidatorTests
             4);
     }
 
-    /// <summary>The candidate: v-1 cleared, the rider's stops on v-2 (with optional dwells), reassigned.</summary>
     private static CommitmentValidationContext Moved(
         CommitmentValidationContext context,
         long receiverDwellBeforePickup = 0,
@@ -254,7 +242,6 @@ public sealed class WaitingRiderRelocationValidatorTests
     private static RouteStop Wait(string stopId, long milliseconds, NodeId? nodeId = null) =>
         new(new StopId(stopId), nodeId ?? ApplicationTestData.NodeZero, RouteStopKind.Waypoint, null, new Duration(milliseconds));
 
-    /// <summary>Both riders' stops as pickup, pickup, drop, drop (the snapshot has no n-2 -> n-1 arc).</summary>
     private static RouteStop[] TwoRiderStops(RequestId first, RequestId second)
     {
         var a = Stops(first);

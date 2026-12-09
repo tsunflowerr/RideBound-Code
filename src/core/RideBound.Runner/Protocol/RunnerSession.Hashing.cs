@@ -8,13 +8,6 @@ namespace RideBound.Runner.Protocol;
 // The canonical bytes of a state and the inputs of the state and decision hashes.
 public sealed partial class RunnerSession
 {
-    /// <summary>
-    /// The canonicalInputState of the light decision hash as ordered byte ranges: the canonical form of the
-    /// object {eventBatch, stateIdentityBefore}, built from its parts without parsing
-    /// them again. Canonical JSON v1 is compositional (CanonicalJson.WriteObject: an object is its members
-    /// sorted by ordinal name, each value canonicalized on its own), so the bytes are '{"eventBatch":' +
-    /// canonical(batch envelope) + ',"stateIdentityBefore":' + canonical(identity) + '}'.
-    /// </summary>
     private IReadOnlyList<ReadOnlyMemory<byte>> CreateCanonicalInputParts(
         byte[] canonicalBatch)
     {
@@ -37,10 +30,6 @@ public sealed partial class RunnerSession
         return parts;
     }
 
-    /// <summary>
-    /// Canonical bytes of a state: reused when the state is the committed object
-    /// already written, otherwise built with the per-entity fragment cache.
-    /// </summary>
     private CanonicalSegments CanonicalOf(OnlineState state)
     {
         if (_committedCanonical is { } committed && ReferenceEquals(committed.State, state))

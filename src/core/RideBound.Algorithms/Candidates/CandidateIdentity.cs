@@ -20,9 +20,6 @@ internal static class CandidateIdentity
     private static readonly byte[] SearchNodeDomain =
         "RideBound.CandidateSearchNode.v1\0"u8.ToArray();
 
-    // Framed identity payloads are dominated by 64-hex stop and request IDs.
-    // Sizing the writer up front removes the doubling reallocation chain from a
-    // path that runs once per generated candidate and once per search node.
     private const int FrameEstimate = 96;
     private const int StopEstimate = 5 * FrameEstimate;
 
@@ -119,12 +116,6 @@ internal static class CandidateIdentity
         WriteFrame(writer, "serviceDurationMs", stop.ServiceDuration.Milliseconds);
     }
 
-    /// <summary>
-    /// The exact strings <see cref="Enum.ToString()"/> produces for
-    /// <see cref="RouteStopKind"/>. Framing them from constants keeps the bytes
-    /// identical while removing an enum formatting allocation from a path that
-    /// runs once per stop of every candidate route identity.
-    /// </summary>
     private static string KindToken(RouteStopKind kind) => kind switch
     {
         RouteStopKind.Waypoint => "Waypoint",
@@ -160,11 +151,6 @@ internal static class CandidateIdentity
         string tag,
         ReadOnlySpan<char> value)
     {
-        // Encode straight into the writer's own buffer. The previous form
-        // allocated one byte[] for the tag and one for the value on every
-        // frame, so a single route fingerprint allocated roughly two arrays per
-        // stop field. Candidate identities are computed millions of times per
-        // decision, and the emitted bytes here are unchanged.
         var tagLength = Encoding.UTF8.GetByteCount(tag);
         var span = writer.GetSpan(sizeof(ushort) + tagLength);
         BinaryPrimitives.WriteUInt16BigEndian(

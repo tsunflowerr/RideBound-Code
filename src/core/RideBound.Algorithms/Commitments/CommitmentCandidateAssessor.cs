@@ -11,9 +11,6 @@ public sealed record CommitmentMechanismContext(
     string PublicationScope,
     long SourceEventSequence);
 
-/// <summary>
-/// An assessment failure: its code and the message the Runner reports.
-/// </summary>
 public sealed record CommitmentAssessmentWitness(
     string Code,
     string Message);

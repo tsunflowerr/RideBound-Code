@@ -1,19 +1,9 @@
 namespace RideBound.Algorithms.Shareability;
 
-/// <summary>Zone weights lambda_z / |N_z| for origins and destinations, indexed by zone.</summary>
+// Trọng số vùng lambda_z / |N_z| cho điểm đón và điểm trả, đánh số theo vùng.
 public sealed record ZoneWeights(IReadOnlyList<double> Origin, IReadOnlyList<double> Destination);
 
-/// <summary>
-/// Per-cell zone demand rates lambda_z (requests per second) of the shareability score, as the
-/// comparison emulator defines them (lambda.js), in the same floating-point order:
-/// <list type="bullet">
-/// <item>observations obs^i[z]: requests with arrival in [i*I, (i+1)*I) and origin (destination) zone z,
-/// rejected ones included; zero after the last observed interval;</item>
-/// <item>prior lambda^0[z] = phi * nPrev[z] / 3600, or (sampled / 7200) * |N_z| / N when the prior is empty;</item>
-/// <item>smoothing lambda^i[z] = alpha * obs^{i-1}[z] / (I/1000) + (1 - alpha) * lambda^{i-1}[z];</item>
-/// <item>causal weights for interval i use lambda^i; oracle weights use obs^i / (I/1000).</item>
-/// </list>
-/// </summary>
+// Cường độ nhu cầu theo vùng (yêu cầu/giây): ước lượng ban đầu từ giờ trước, rồi làm trơn theo từng khoảng.
 public sealed class ZoneDemandRates
 {
     public const double DefaultIntervalMilliseconds = 600_000;
@@ -58,12 +48,13 @@ public sealed class ZoneDemandRates
 
     public double IntervalMilliseconds { get; }
 
-    /// <summary>1 when the origin prior was empty and the uniform fallback was used.</summary>
+    // Bằng 1 khi giờ trước không có điểm đón nào và phải chia đều theo số nút.
     public int OriginFallbacks { get; }
 
-    /// <summary>1 when the destination prior was empty and the uniform fallback was used.</summary>
+    // Như trên, cho điểm trả.
     public int DestinationFallbacks { get; }
 
+    // Đếm số yêu cầu theo từng khoảng và từng vùng, rồi tạo ước lượng ban đầu cho điểm đón và điểm trả.
     public static ZoneDemandRates Create(
         ShareabilityNetwork network,
         IReadOnlyList<double> arrivals,
@@ -145,7 +136,7 @@ public sealed class ZoneDemandRates
             destinationFallback);
     }
 
-    /// <summary>Causal weights of interval i: lambda^i[z] / |N_z| (flat SES forecast).</summary>
+    // Trọng số nhân quả của khoảng i: lambda^i[z] / |N_z|, chỉ dùng số liệu các khoảng trước i.
     public ZoneWeights Causal(long interval)
     {
         if (interval < 0)
@@ -164,7 +155,7 @@ public sealed class ZoneDemandRates
         return weights;
     }
 
-    /// <summary>Oracle (non-causal diagnostic) weights of interval i: obs^i[z] / (I/1000) / |N_z|.</summary>
+    // Trọng số biết trước của khoảng i, chỉ để chẩn đoán: obs^i[z] / (I/1000) / |N_z|.
     public ZoneWeights Oracle(long interval)
     {
         if (!oracle.TryGetValue(interval, out var weights))
@@ -186,6 +177,7 @@ public sealed class ZoneDemandRates
         return weights;
     }
 
+    // Ước lượng ban đầu: phi * số yêu cầu giờ trước / 3600; giờ trước trống thì chia đều theo số nút.
     private static (double[] Prior, int Fallback) Prior(
         IReadOnlyList<double> counts,
         double phi,
@@ -218,9 +210,11 @@ public sealed class ZoneDemandRates
         return (output, 1);
     }
 
+    // Số yêu cầu quan sát được trong khoảng; sau khoảng cuối cùng có số liệu thì bằng 0.
     private double[] Observed(double[][] observed, long interval) =>
         interval >= 0 && interval < observed.Length ? observed[interval] : zero;
 
+    // Làm trơn: lambda^i = alpha * số quan sát khoảng i-1 / (I/1000) + (1 - alpha) * lambda^(i-1).
     private double[] Hat(List<double[]> hat, double[][] observed, long interval)
     {
         while (hat.Count <= interval)
@@ -240,6 +234,7 @@ public sealed class ZoneDemandRates
         return hat[(int)interval];
     }
 
+    // Chia cường độ của mỗi vùng cho số nút trong vùng đó.
     private double[] PerZone(double[] lambda)
     {
         var weights = new double[zoneCount];

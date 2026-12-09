@@ -6,11 +6,6 @@ using RideBound.Domain.Validation;
 
 namespace RideBound.Domain.Tests.Validation;
 
-/// <summary>
-/// The physical validator checks a candidate against the reduced state, where the moved rider
-/// still belongs to the donor. Only the declared relocation of a waiting rider is exempt from the
-/// reassignment and preservation guards; without it both guards fire exactly as before.
-/// </summary>
 public sealed class WaitingRiderRelocationPhysicalTests
 {
     private static readonly WaitingRiderRelocation Move =

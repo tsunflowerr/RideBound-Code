@@ -386,8 +386,6 @@ public sealed class CandidatePortfolioRetainerTests
             CandidatePortfolioRetainer.Rank(candidates).ToArray(),
             maximumCandidates);
 
-    // The legacy retention, kept here only as the reference the portfolio is measured against:
-    // a plain cut of the ranking to the maximumCandidates - 1 best-ranked candidates and the no-op.
     private static InsertionCandidate[] LegacyCut(
         IReadOnlyCollection<InsertionCandidate> candidates,
         int maximumCandidates)

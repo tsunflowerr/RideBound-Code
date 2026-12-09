@@ -6,12 +6,6 @@ using RideBound.Runner.Tests.Final;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// The Runner's direct canonical writer against the independent reference path, on real states: the scenario of each
-/// final-configuration run in Final/FinalRuns is replayed in this process, and at each checkpoint request the committed
-/// state is written both ways and compared with the checkpoint that the child process of the T1 golden test printed at
-/// that point. So each checkpoint holds exactly the session's whole committed state.
-/// </summary>
 public sealed class OnlineStateReferenceCanonicalizerTests
 {
     public static TheoryData<string> Runs => FinalRuns.Names;
@@ -67,8 +61,6 @@ public sealed class OnlineStateReferenceCanonicalizerTests
         Assert.Equal(checkpoints.Length, compared);
     }
 
-    /// <summary>The adapter's acknowledgement of the decision made for <paramref name="batchLine"/>, as RunnerProcess
-    /// sends it.</summary>
     private static byte[] DecisionApplied(string batchLine, JsonElement decisionPayload)
     {
         var batch = JsonNode.Parse(batchLine)!;

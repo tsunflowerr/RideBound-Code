@@ -12,11 +12,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// Shared commitment-validator fixture. One accepted request whose drop stop is
-/// pushed ten milliseconds later by the candidate, so the drop-ETA dimension is
-/// the only one that can consume budget.
-/// </summary>
 internal static class CommitmentValidatorFixtures
 {
     internal static Fixture WithHardLimit(long? hardLimit)

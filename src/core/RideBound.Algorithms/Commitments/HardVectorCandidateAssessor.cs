@@ -34,11 +34,6 @@ public sealed record HardVectorCandidateAssessmentResult
         CommitmentAssessmentWitness witness) => new(null, witness);
 }
 
-/// <summary>
-/// Performs the C1 hard gate with the commitment validator.
-/// Raw candidates are never added or mutated; only validator-invalid candidates
-/// are removed.
-/// </summary>
 public sealed class HardVectorCandidateAssessor
 {
     private readonly CommitmentDecisionValidator _validator;
@@ -66,8 +61,6 @@ public sealed class HardVectorCandidateAssessor
             var pruned = set.PrunedCandidates.ToList();
             var hardPruned = new List<CandidatePruneWitness>();
 
-            // G2 candidates are half of a move; they are assessed as pairs after this loop.
-            // Without G2 this is every candidate.
             foreach (var candidate in set.Candidates
                          .Where(value => value.RelocationRole is null)
                          .OrderBy(
@@ -120,9 +113,6 @@ public sealed class HardVectorCandidateAssessor
                 assessments.Add(new HardVectorCandidateAssessment(candidate.CandidateId));
             }
 
-            // The safety no-op is the one candidate whose rejection says why a vehicle
-            // lost its fallback. Identify it only when the set is well formed (exactly
-            // one no-op); otherwise the selection model reports the malformed set.
             var noOps = set.Candidates.Where(value => value.IsNoOp).ToArray();
             var noOpPrune = noOps.Length == 1
                 ? hardPruned.FirstOrDefault(
@@ -131,9 +121,6 @@ public sealed class HardVectorCandidateAssessor
 
             if (retained.Count == 0)
             {
-                // Report the no-op's own rejection when there is one, so the cause of
-                // an empty set is attributable; the ordinal first candidate is usually
-                // not the no-op, because candidate ids are content hashes.
                 var first = noOpPrune ?? hardPruned
                     .OrderBy(value => value.CandidateId, StringComparer.Ordinal)
                     .FirstOrDefault();
@@ -152,14 +139,6 @@ public sealed class HardVectorCandidateAssessor
 
             if (noOpPrune is not null)
             {
-                // A rule removed the safety no-op but kept another candidate. The
-                // caller's selection model needs exactly one no-op per vehicle, so
-                // without this check the state would fail later as a generic model-mapping failure.
-                // Failing here with the no-op's own rejection changes no successful
-                // run of such a caller. The cited rejection may come from any stage.
-                // No kept rule is known to reach this: the locks and the deadline compare the
-                // candidate with the exogenous projection, which the no-op equals, and the no-op
-                // spends no budget. So no test reaches this branch; it stays as a guard.
                 return HardVectorCandidateAssessmentResult.Failure(
                     new CommitmentAssessmentWitness(
                         CommitmentFailureCodes.SafetyNoOpRejected,
@@ -196,19 +175,6 @@ public sealed class HardVectorCandidateAssessor
     public const string RelocationNoReceiver = "RELOCATION_NO_RECEIVER";
     public const string RelocationMalformed = "RELOCATION_MALFORMED";
 
-    /// <summary>
-    /// G2 pair assessment (DESIGN 3.3), per moved rider w in ordinal order. The validator is
-    /// scoped to one vehicle, so a candidate is checked in a pair state with a canonical partner,
-    /// and the result does not depend on which partner (only the scoped vehicle's riders and
-    /// route are checked):
-    /// <list type="number">
-    /// <item>the donor-only route D0, paired with the first receiver, must pass, otherwise every
-    /// candidate of w is dropped (the emulator's admissible-donor rule);</item>
-    /// <item>each receiver is checked paired with D0;</item>
-    /// <item>with no surviving receiver every donor is dropped; otherwise each donor is checked
-    /// paired with the first surviving receiver.</item>
-    /// </list>
-    /// </summary>
     private RelocationAssessment AssessRelocations(
         CommitmentMechanismContext context,
         IReadOnlyList<VehicleCandidateSet> rawCandidateSets)
@@ -303,10 +269,6 @@ public sealed class HardVectorCandidateAssessor
         return result;
     }
 
-    /// <summary>
-    /// Validates <paramref name="candidate"/> (one side of the pair) in the pair state, scoped to
-    /// its own vehicle, exactly as the main loop validates an ordinary candidate.
-    /// </summary>
     private PairResult AssessPair(
         CommitmentMechanismContext context,
         InsertionCandidate candidate,
@@ -355,11 +317,6 @@ public sealed class HardVectorCandidateAssessor
         return PairResult.Kept(new HardVectorCandidateAssessment(candidate.CandidateId));
     }
 
-    /// <summary>
-    /// Adds the assessed G2 candidates to their vehicle's set: kept ones to the candidates,
-    /// rejected ones to the pruned candidates, each list again in candidate-id order. A set with
-    /// no G2 candidate of its vehicle stays as it is.
-    /// </summary>
     private static void MergeRelocations(
         List<VehicleCandidateSet> outputSets,
         RelocationAssessment relocated)

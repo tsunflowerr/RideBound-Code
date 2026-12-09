@@ -1,21 +1,13 @@
 namespace RideBound.Domain.Commitments;
 
-/// <summary>
-/// Shadow Control class of a rider (Elmi, Moylan, Alonso-Mora and Fielbaum 2026), frozen at the
-/// rider's first published promise: a guaranteed rider keeps a zero drop allowance, an allowed
-/// rider gets its whole residual slack.
-/// </summary>
+// Nhóm Shadow của khách, chốt ở lần báo giờ đầu: Guaranteed có hạn mức 0, Allowed được cả khoảng dự phòng.
 public enum ShadowAllocationClass
 {
     Guaranteed = 0,
     Allowed = 1,
 }
 
-/// <summary>
-/// The class of one rider and the shareability score it was decided from. The score is kept as
-/// the shortest round-trip decimal string of the IEEE double, because the canonical state holds
-/// integers and strings only.
-/// </summary>
+// Nhóm của một khách kèm điểm Shadow đã dùng để xếp nhóm (điểm lưu dạng chuỗi thập phân).
 public sealed record ShadowAllocation(ShadowAllocationClass Class, string Score)
 {
     public ShadowAllocationClass Class { get; } = Enum.IsDefined(Class)
@@ -33,7 +25,7 @@ public sealed record ShadowAllocation(ShadowAllocationClass Class, string Score)
             throw new ArgumentOutOfRangeException(nameof(score), "A shareability score is finite.");
         }
 
-        // classOf of the comparison emulator: sS <= theta -> guaranteed.
+        // Điểm không vượt ngưỡng θ thì vào nhóm Guaranteed, vượt thì vào nhóm Allowed.
         return new ShadowAllocation(
             score <= threshold ? ShadowAllocationClass.Guaranteed : ShadowAllocationClass.Allowed,
             score.ToString("R", System.Globalization.CultureInfo.InvariantCulture));

@@ -1,12 +1,6 @@
 namespace RideBound.Algorithms.Shareability;
 
-/// <summary>
-/// Free-flow network of the time-integrated shareability score of Elmi, Moylan, Alonso-Mora
-/// and Fielbaum (2026), as the comparison emulator defines it
-/// (src/datagen/network.js): all-pairs free-flow seconds D (row-major from -> to, closed integer APSP),
-/// its transpose, the directed edge list in CSR form for shortest-path reconstruction, and
-/// the zone of every node. Pure data: no map provider, no file format.
-/// </summary>
+// Mạng đường chạy tự do dùng cho điểm Shadow: thời gian giữa mọi cặp nút, danh sách cạnh và vùng của từng nút.
 public sealed class ShareabilityNetwork
 {
     private const int PathCacheCapacity = 50_000;
@@ -38,7 +32,7 @@ public sealed class ShareabilityNetwork
 
     public int ZoneCount { get; }
 
-    /// <summary>Nodes per zone (|N_z|), indexed by zone index.</summary>
+    // Số nút của mỗi vùng (|N_z|).
     public IReadOnlyList<int> ZoneSizes { get; }
 
     internal ushort[] D { get; }
@@ -53,16 +47,10 @@ public sealed class ShareabilityNetwork
 
     internal int[] ZoneIndex { get; }
 
-    /// <summary>Zone index of a network node.</summary>
+    // Vùng của một nút mạng.
     public int ZoneOf(int node) => ZoneIndex[node];
 
-    /// <param name="nodeCount">Number of nodes N.</param>
-    /// <param name="distances">N*N free-flow seconds, row-major from -> to.</param>
-    /// <param name="csrStart">N+1 offsets of each node's out-edges.</param>
-    /// <param name="csrTo">Edge heads in CSR order.</param>
-    /// <param name="csrWeight">Positive integer edge weights (seconds) in CSR order.</param>
-    /// <param name="zoneIndex">Zone index 0..zoneCount-1 of every node.</param>
-    /// <param name="zoneCount">Number of zones; every zone must hold at least one node.</param>
+    // Tạo mạng từ ma trận N*N giây chạy tự do, danh sách cạnh dạng CSR và vùng của từng nút, có kiểm tra đầu vào.
     public static ShareabilityNetwork Create(
         int nodeCount,
         ushort[] distances,
@@ -150,12 +138,7 @@ public sealed class ShareabilityNetwork
             zoneSize);
     }
 
-    /// <summary>
-    /// One shortest free-flow path a -> b: a greedy step to the out-neighbour u with
-    /// w(cur, u) + D[u][b] == D[cur][b], the smallest u on ties (sscore.js pathOf).
-    /// Exact for integer weights and the closed integer APSP. The edge sum is checked
-    /// against D. Cached; the cache never changes a result.
-    /// </summary>
+    // Một đường ngắn nhất a -> b: mỗi bước sang nút kề u có w(cur, u) + D[u][b] = D[cur][b], hòa thì lấy u nhỏ nhất.
     internal int[] PathOf(int a, int b)
     {
         var n = NodeCount;

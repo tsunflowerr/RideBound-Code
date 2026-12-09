@@ -3,10 +3,6 @@ using RideBound.Runner.Protocol;
 
 namespace RideBound.Runner.Tests.Protocol;
 
-/// <summary>
-/// The buffered reader must return exactly what the archived byte-at-a-time reader
-/// returned (kind, bytes, error code and message) for any byte stream, read size and line limit.
-/// </summary>
 public sealed class NdjsonReaderIdentityTests
 {
     [Fact]
@@ -54,8 +50,6 @@ public sealed class NdjsonReaderIdentityTests
 
     private static byte[] RandomInput(Random random)
     {
-        // Short lines over a small alphabet that includes CR, LF, multi-byte UTF-8, and bytes that
-        // break UTF-8 (lone continuation, truncated lead, overlong, surrogate, beyond U+10FFFF).
         byte[][] pieces =
         [
             "a"u8.ToArray(), "{}"u8.ToArray(), "\r"u8.ToArray(), "\n"u8.ToArray(), "\r\n"u8.ToArray(),

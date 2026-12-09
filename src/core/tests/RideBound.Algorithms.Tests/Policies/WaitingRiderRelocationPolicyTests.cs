@@ -15,13 +15,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Algorithms.Tests.Policies;
 
-/// <summary>
-/// G2 end to end below the Runner: generation, pair assessment, selection and apply, then the
-/// Runner's full-fleet validation of the proposed state. The waiting rider w rides vehicle-1
-/// (at node-0; pickup node-1, drop node-2, completion 220 ms); vehicle-2 idles at node-1, w's
-/// origin, so moving w there completes it in 110 ms and empties vehicle-1. Cost-first takes
-/// the move; without G2 the same state keeps w where it is.
-/// </summary>
 public sealed class WaitingRiderRelocationPolicyTests
 {
     private static readonly RequestId Waiting = new("waiting");
@@ -73,8 +66,6 @@ public sealed class WaitingRiderRelocationPolicyTests
     [Fact]
     public void A_donor_assessment_does_not_depend_on_its_partner_receiver()
     {
-        // DESIGN 3.3: with two possible receivers (vehicle-2 and vehicle-3, both idle at w's origin),
-        // the donor-only route is assessed identically whichever receivers exist.
         var both = Assessed(Fixture(relocation: true, thirdVehicleAt: AlgorithmTestData.NodeOne).Context, dropVehicle: null);
         var onlyThird = Assessed(Fixture(relocation: true, thirdVehicleAt: AlgorithmTestData.NodeOne).Context, dropVehicle: AlgorithmTestData.VehicleTwo);
 

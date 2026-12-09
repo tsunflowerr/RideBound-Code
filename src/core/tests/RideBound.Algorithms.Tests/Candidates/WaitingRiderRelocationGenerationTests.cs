@@ -7,10 +7,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Algorithms.Tests.Candidates;
 
-/// <summary>
-/// G2 candidate generation. The waiting rider w rides vehicle-1 (pickup node-1, drop node-2);
-/// vehicle-2 is idle at node-0. Travel is 100 ms + 10 ms per node index step.
-/// </summary>
 public sealed class WaitingRiderRelocationGenerationTests
 {
     private static readonly RequestId Waiting = new("waiting");
@@ -129,10 +125,6 @@ public sealed class WaitingRiderRelocationGenerationTests
         Assert.Single(result.Diagnostics!.RelocationLosses!);
     }
 
-    /// <summary>
-    /// A donor seed needs the rider's whole pickup and drop-off pair in the mutable suffix: a rider whose pair
-    /// sits in the frozen prefix, or who is on board, is never eligible.
-    /// </summary>
     [Fact]
     public void Only_a_waiting_rider_with_its_whole_pair_in_the_mutable_suffix_is_eligible()
     {
@@ -211,11 +203,6 @@ public sealed class WaitingRiderRelocationGenerationTests
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
     }
 
-    /// <summary>
-    /// w on vehicle-1 (accepted, and confirmed unless told otherwise); vehicle-2 idle at node-0,
-    /// optionally serving another accepted rider; optional extra vehicle, pending request and
-    /// second waiting rider on vehicle-1.
-    /// </summary>
     private static OnlineState Fixture(
         bool confirm = true,
         RideRequest? extraPending = null,

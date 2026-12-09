@@ -5,15 +5,7 @@ using RideBound.Algorithms.Shareability;
 
 namespace RideBound.Runner.Configuration;
 
-/// <summary>
-/// The `shadowAllocation` key of the WP4 configuration. Per-cell
-/// Shadow Control inputs (the comparison emulator's makeCellCtx and frozen threshold) and the full
-/// free-flow network, read from a directory whose two files must match the given SHA-256 values:
-/// D.u16 (N*N little-endian uint16 seconds) and network.json (N, nZones, csrStart, csrTo, csrW,
-/// zoneIdx). Doubles are decimal strings because canonical JSON holds integers only.
-/// `networkNodes` maps every run node identifier of the cell (the simulator adapter's opaque ids) to its
-/// network node index; made from the adapter's own identifier function.
-/// </summary>
+// Đọc khóa `shadowAllocation` của cấu hình WP4: tham số Shadow của lượt chạy và mạng đường đi kèm.
 public static class ShadowAllocationConfiguration
 {
     public static readonly IReadOnlySet<string> Fields = new HashSet<string>(StringComparer.Ordinal)
@@ -36,6 +28,7 @@ public static class ShadowAllocationConfiguration
         "networkNodes",
     };
 
+    // Đọc D.u16 và network.json trong thư mục mạng (kiểm SHA-256 cả hai), rồi đọc các tham số còn lại.
     public static ShadowAllocationInputs Read(JsonElement element)
     {
         var directory = Text(element, "networkDirectory");
@@ -83,6 +76,7 @@ public static class ShadowAllocationConfiguration
             NetworkNodes(element, network.NodeCount));
     }
 
+    // Bảng đổi mã nút của lượt chạy sang chỉ số nút mạng: không rỗng, không trùng mã, chỉ số nằm trong mạng.
     private static IReadOnlyDictionary<string, int> NetworkNodes(JsonElement element, int nodeCount)
     {
         if (!element.TryGetProperty("networkNodes", out var value) || value.ValueKind != JsonValueKind.Object)
@@ -114,6 +108,7 @@ public static class ShadowAllocationConfiguration
             : throw new InvalidDataException("shadowAllocation.networkNodes must not be empty.");
     }
 
+    // Báo lỗi khi SHA-256 của file khác giá trị ghi trong cấu hình.
     private static void RequireSha256(byte[] bytes, string expected, string name)
     {
         if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), expected, StringComparison.Ordinal))
@@ -134,8 +129,7 @@ public static class ShadowAllocationConfiguration
             ? result
             : throw new InvalidDataException($"shadowAllocation.{name} must be a non-negative integer.");
 
-    // intervalMs and binMs divide time into rate intervals and factor bins (the emulator's 600 s and
-    // 900 s). A floor of a minute keeps them away from zero and from millions of empty intervals.
+    // intervalMs và binMs phải từ một phút trở lên, để không có hàng triệu khoảng rỗng.
     private static long AtLeastAMinute(JsonElement element, string name) =>
         Integer(element, name) is >= 60_000 and var result
             ? result
@@ -148,7 +142,7 @@ public static class ShadowAllocationConfiguration
                 : throw new InvalidDataException($"shadowAllocation.{name} holds non-negative integers."))
             .ToArray();
 
-    // A decimal string parses to the exact double JavaScript wrote.
+    // Số thực ghi dạng chuỗi thập phân, đọc ra đúng giá trị mà JavaScript đã ghi.
     private static double Decimal(JsonElement value, string name)
     {
         var text = value.ValueKind == JsonValueKind.String

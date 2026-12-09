@@ -346,11 +346,6 @@ public sealed class VehicleState
                 route.Failure.Dimension);
     }
 
-    /// <summary>
-    /// Removes a waiting rider that moves to another vehicle from the accepted set. Unlike
-    /// <see cref="CancelAccepted"/> it leaves the route alone: the donor route without the
-    /// rider's stops must already be applied.
-    /// </summary>
     public DomainResult<VehicleState> Release(RequestId requestId)
     {
         if (OnboardRequestIds.Contains(requestId)

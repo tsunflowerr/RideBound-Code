@@ -4,10 +4,6 @@ using RideBound.Contracts.Serialization;
 
 namespace RideBound.Contracts.Tests.Protocol;
 
-/// <summary>
-/// The streamed checkpoint hash and the shell split must reproduce the envelope path
-/// exactly, for any split of the canonical state into parts.
-/// </summary>
 public sealed class CheckpointStreamingHashTests
 {
     [Theory]

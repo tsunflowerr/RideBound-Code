@@ -10,25 +10,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// Under the final commitment policies (SHRC71 = rule C budget, SHHZ71 = relaxed
-/// deadline; G2 and their insertion-only twins), the kept route (the no-op: every vehicle keeps its route) always
-/// passes the commitment validator, whatever the world did since the last decision. This is why removing
-/// forced-reference recovery (<c>commitmentRecovery: no-worse-than-reference-v1</c> is now a no-op) changes no final
-/// run: the kept candidate is the exogenous projection, so no lock has a witness, the relaxed fence exempts it, and
-/// its decision-induced delta is zero, so no budget grows.
-/// Random small worlds: 1-2 vehicles with 1-3 riders each on 4 nodes; then 8 decisions. Before each decision the
-/// clock advances 0-120 s, every arc gets a new travel time (0.5x-3x), random bookings are confirmed and random
-/// vehicles reach their next stop (the rider boards or alights).
-/// The world also goes wrong after the promises are made, as it does at real scale:
-/// - jams: one step in three, every arc is 10x slower, so many kept drops end up past their first promise's
-///   deadline (the case where a strict fence would reject the kept route);
-/// - late boardings: one boarding in three comes 1-60 min after the published pickup, often after the latest
-///   pickup of the booking window (accepted, as under the final <c>lateBoarding: record-v1</c>).
-/// Early boarding is left out on purpose: a boarding earlier than the published pickup by more than the rest of the
-/// ride makes the projected drop precede the published pickup, which PromiseProjection refuses. That is a known
-/// limit of the frozen baseline, not part of this property.
-/// </summary>
 public sealed class KeptRouteValidationPropertyTests
 {
     private const string PolicyId = "wp6-synthetic-policy-overlay-v1";
@@ -80,7 +61,6 @@ public sealed class KeptRouteValidationPropertyTests
             }
         }
 
-        // The worlds must really exercise promises, the onboard phase, late boardings and jams past the deadline.
         var counts = $"{arm}: {seen}";
         Assert.Equal(Seeds * Steps, seen.Decisions);
         Assert.True(seen.Promised >= Seeds, counts);
@@ -91,7 +71,6 @@ public sealed class KeptRouteValidationPropertyTests
         Assert.True(seen.AllowedPastDeadline.Count >= Seeds / 2, counts);
     }
 
-    /// <summary>The commitment configs of the final runs (Runner.Tests/Final/Fixtures/commitment/*.json).</summary>
     private static CommitmentPolicy FinalPolicy(bool ruleC, bool insertionOnly)
     {
         const CommitmentPhase BeforePickup = CommitmentPhase.Accepted | CommitmentPhase.WaitingPickup;
@@ -117,7 +96,6 @@ public sealed class KeptRouteValidationPropertyTests
             dropEtaShadowAllocation: true);
     }
 
-    /// <summary>Riders accepted onto their vehicles' routes; some bookings confirmed; first promises opened.</summary>
     private static OnlineState OpenWorld(Random random, CommitmentPolicy policy, CommitmentDecisionValidator validator)
     {
         const long start = 900_000;
@@ -187,7 +165,6 @@ public sealed class KeptRouteValidationPropertyTests
         return WithShadowClasses(random, opened.ValidatedState!, opened.Publications);
     }
 
-    /// <summary>What the world does between two decisions; the routes are never touched by the dispatcher.</summary>
     private static OnlineState WorldMoves(Random random, OnlineState state, Coverage seen)
     {
         var run = state.Run;
@@ -244,7 +221,6 @@ public sealed class KeptRouteValidationPropertyTests
         };
     }
 
-    /// <summary>The Shadow class of each newly promised rider, as ShadowAllocator would record it.</summary>
     private static OnlineState WithShadowClasses(Random random, OnlineState state, IReadOnlyList<PromisePublication> publications)
     {
         var ledger = state.Commitments;
@@ -261,12 +237,6 @@ public sealed class KeptRouteValidationPropertyTests
         return state with { Commitments = ledger };
     }
 
-    /// <summary>
-    /// Counts the riders whose current promise (the kept route's projection) is past the deadline of their first
-    /// promise: its drop plus the rider's 1000-permille slack share, which is 0 for a guaranteed rider. Under SHHZ71
-    /// this is the deadline a strict fence would enforce; under SHRC71 it is the rider's rule C budget, which this
-    /// drift does not spend.
-    /// </summary>
     private static void CountRidersPastTheirDeadline(OnlineState state, int seed, Coverage seen)
     {
         foreach (var history in state.Commitments.Histories.Values)
@@ -289,9 +259,6 @@ public sealed class KeptRouteValidationPropertyTests
         }
     }
 
-    /// <summary>
-    /// Complete graph on the 4 nodes; each arc 30-300 s times its own factor of 0.5x to 3x, and 10x more in a jam.
-    /// </summary>
     private static TravelTimeSnapshot Travel(Random random, long version, bool jam)
     {
         var arcs = new List<KeyValuePair<TravelArc, Duration>>();

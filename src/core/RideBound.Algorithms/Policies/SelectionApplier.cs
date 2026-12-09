@@ -7,16 +7,8 @@ using RideBound.Domain.Validation;
 
 namespace RideBound.Algorithms.Policies;
 
-/// <summary>
-/// Checks a selected fleet plan against the physical rules and applies it to the reduced state.
-/// </summary>
 public static class SelectionApplier
 {
-    /// <summary>
-    /// The selected waiting-rider move (G2): null when no selected plan has a relocation role,
-    /// otherwise exactly one donor and one receiver of the same rider, the donor being the
-    /// rider's vehicle. Anything else is a malformed selection.
-    /// </summary>
     internal static (WaitingRiderRelocation? Relocation, DecisionWitness? Witness)
         SelectedRelocation(OnlineState state, FleetSelection selection)
     {
@@ -86,11 +78,6 @@ public static class SelectionApplier
         return null;
     }
 
-    /// <summary>
-    /// Applies a selection with one waiting-rider move: every changed route first (the donor
-    /// without the rider, the receiver with it), then the atomic reassignment, then the new
-    /// requests vehicle by vehicle, all in ordinal order.
-    /// </summary>
     private static (RideBoundRun? Run, DecisionWitness? Witness) ApplyRelocatedSelection(
         RideBoundRun run,
         FleetSelection selection,
@@ -182,7 +169,6 @@ public static class SelectionApplier
             run = moved.Run!;
         }
 
-        // Without a move this loop applies each selected vehicle plan; with one, the plans were applied above.
         foreach (var plan in (relocation is not null
                          ? Array.Empty<SelectedVehiclePlan>()
                          : selection.VehiclePlans)

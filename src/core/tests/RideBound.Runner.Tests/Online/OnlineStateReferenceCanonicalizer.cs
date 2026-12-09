@@ -10,11 +10,6 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// Test oracle for the canonical online state. It writes the state with Utf8JsonWriter and then
-/// canonicalizes the JSON with CanonicalJson.Canonicalize, independently of the Runner's direct writer
-/// (OnlineStateCanonicalWriter), which must produce exactly the same bytes (OnlineStateReferenceCanonicalizerTests).
-/// </summary>
 internal static class OnlineStateReferenceCanonicalizer
 {
     /// <summary>The original v1 path: Utf8JsonWriter followed by CanonicalJson.Canonicalize.</summary>
@@ -428,8 +423,6 @@ internal static class OnlineStateReferenceCanonicalizer
 
         writer.WriteEndArray();
 
-        // Written only when non-empty, so a state without a late boarding keeps
-        // its canonical bytes and hash.
         if (ledger.LatePickups.Count != 0)
         {
             writer.WritePropertyName("latePickups");
@@ -539,7 +532,6 @@ internal static class OnlineStateReferenceCanonicalizer
         writer.WriteEndArray();
     }
 
-    /// <summary>The same class names as the writer, written out again so that the oracle does not call the code it checks.</summary>
     private static string ShadowClassText(ShadowAllocationClass value) =>
         value switch
         {

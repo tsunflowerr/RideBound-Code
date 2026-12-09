@@ -1,10 +1,5 @@
 namespace RideBound.Runner.StateAudit;
 
-/// <summary>
-/// The canonical bytes of one value as an ordered list of immutable byte ranges.
-/// Cached fragments are shared by reference, so building the list costs O(number of
-/// fragments), not O(bytes); hashing or copying the list visits every byte once.
-/// </summary>
 public sealed class CanonicalSegments
 {
     private readonly List<ArraySegment<byte>> _parts;
@@ -81,11 +76,6 @@ public sealed class CanonicalSegments
     }
 }
 
-/// <summary>
-/// Collects glue bytes and cached fragments in output order. Glue is written into one
-/// growable buffer; the glue ranges are turned into segments only when the build ends,
-/// after the buffer can no longer move.
-/// </summary>
 internal sealed class CanonicalSegmentBuilder
 {
     private readonly List<(byte[]? Fragment, int Start, int Length)> _pending = [];

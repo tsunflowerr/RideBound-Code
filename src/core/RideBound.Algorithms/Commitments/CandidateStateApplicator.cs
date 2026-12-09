@@ -8,10 +8,6 @@ internal static class CandidateStateApplicator
 {
     public const string RelocationRequiresPair = "RELOCATION_REQUIRES_PAIR";
 
-    /// <summary>
-    /// Applies one ordinary candidate. A G2 candidate is half of a move and fails closed here;
-    /// it is applied only with its partner through <see cref="ApplyRelocationPair"/>.
-    /// </summary>
     public static DomainResult<RideBoundRun> Apply(
         RideBoundRun reducedRun,
         InsertionCandidate candidate)
@@ -55,11 +51,6 @@ internal static class CandidateStateApplicator
         return DomainResult<RideBoundRun>.Success(run);
     }
 
-    /// <summary>
-    /// The pair state of one waiting-rider move: the donor route, then the receiver route, then
-    /// the atomic reassignment, then the donor's new requests in ordinal order (the apply order of
-    /// a selected move).
-    /// </summary>
     public static DomainResult<RideBoundRun> ApplyRelocationPair(
         RideBoundRun reducedRun,
         InsertionCandidate donor,

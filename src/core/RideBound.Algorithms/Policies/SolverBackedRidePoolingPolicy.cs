@@ -51,12 +51,6 @@ public sealed record SolverBackedRidePoolingPolicyOptions
     public DeterministicCandidateSelectionExecutionBudget ExecutionBudget { get; }
 }
 
-/// <summary>
-/// Production policy path for C1. It generates the shared physical
-/// candidate set once, performs only the named mechanism gate/assessment, maps
-/// the exact hierarchy to the solver port, and independently validates every
-/// solver or fallback fleet selection before returning it to Runner.
-/// </summary>
 public sealed class SolverBackedRidePoolingPolicy
 {
     private readonly InsertionCandidateGenerator _generator;
@@ -96,8 +90,6 @@ public sealed class SolverBackedRidePoolingPolicy
             return PolicyDecisionSteps.GenerationFailure(generated.Witness!);
         }
 
-        // The C1 hard gate keeps only the candidates the commitment validator accepts.
-        // Every generated candidate counts as validation work.
         var assessed = _hardAssessor.AssessAndFilter(
             context,
             generated.VehicleCandidates!);

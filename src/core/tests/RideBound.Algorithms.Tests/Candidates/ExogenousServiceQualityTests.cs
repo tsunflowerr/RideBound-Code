@@ -11,14 +11,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Algorithms.Tests.Candidates;
 
-/// <summary>
-/// Worsening travel can push an already committed route past a
-/// service-quality deadline. If that pruned the safety no-op, the vehicle would
-/// be left with zero candidates and the run would stop. These tests pin the
-/// rule that applies instead:
-/// the no-op survives, the breach is reported, and no candidate is allowed to
-/// hide its own damage behind it.
-/// </summary>
 public sealed class ExogenousServiceQualityTests
 {
     private static readonly RequestId Incumbent = new("request-1");
@@ -84,10 +76,6 @@ public sealed class ExogenousServiceQualityTests
         Assert.True(result.IsSuccess, result.Witness?.Message);
         var vehicle = Assert.Single(result.VehicleCandidates!);
 
-        // Relief reaches the safety no-op and nothing else. A changed
-        // candidate carrying the breached incumbent is pruned against the
-        // published 150 ms bound, not the 5,000 ms the traffic already caused —
-        // so RideBound never proposes a plan the simulator would reject.
         var pruned = vehicle.PrunedCandidates
             .Where(value => value.Code == PhysicalViolationCodes.MaxRideTime)
             .ToArray();
@@ -116,18 +104,9 @@ public sealed class ExogenousServiceQualityTests
         Assert.True(result.IsSuccess, result.Witness?.Message);
         var vehicle = Assert.Single(result.VehicleCandidates!);
 
-        // Once the active route is in breach, no changed plan can honour the
-        // contract for the incumbent, so the vehicle rides out its current
-        // route. That is a real service cost and it must not be hidden: the run
-        // continues, the pending request simply is not inserted here.
         Assert.All(vehicle.Candidates, value => Assert.True(value.IsNoOp));
     }
 
-    /// <summary>
-    /// One vehicle carrying one accepted, not-yet-picked-up request, under a
-    /// travel snapshot whose <c>node-1 -&gt; node-2</c> leg has become far
-    /// slower than the ride time the request was accepted under.
-    /// </summary>
     private static OnlineState CommittedState(
         long maxRideTime = 150,
         bool withPendingRequest = false)

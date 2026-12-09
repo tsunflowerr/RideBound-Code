@@ -162,10 +162,6 @@ public sealed record RideRequest
             ? Success(RequestLifecycle.WaitingPickup, AssignedVehicleId)
             : InvalidTransition(RequestLifecycle.WaitingPickup);
 
-    /// <summary>
-    /// Moves a confirmed waiting rider to another vehicle (waiting-rider relocation). An
-    /// offered, onboard or terminal rider never moves, and the lifecycle is unchanged.
-    /// </summary>
     public DomainResult<RideRequest> ReassignWaiting(VehicleId receiverVehicleId)
     {
         if (Lifecycle != RequestLifecycle.WaitingPickup)
@@ -200,11 +196,6 @@ public sealed record RideRequest
             ? Success(RequestLifecycle.CancelledAfterAcceptance, AssignedVehicleId)
             : InvalidTransition(RequestLifecycle.CancelledAfterAcceptance);
 
-    /// <summary>
-    /// A boarding after the latest pickup is accepted as an observed fact; the
-    /// accepted window is left unchanged, so the caller records the gap as a separate
-    /// service violation. A boarding before the earliest pickup is rejected.
-    /// </summary>
     public DomainResult<RideRequest> Board(
         VehicleId vehicleId,
         SimTime pickupTime)

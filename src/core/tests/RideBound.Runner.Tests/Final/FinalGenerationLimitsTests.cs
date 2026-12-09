@@ -3,11 +3,6 @@ using RideBound.Runner.Configuration;
 
 namespace RideBound.Runner.Tests.Final;
 
-// The final WP4 files decode to the candidate-generation limits the final runs used: at most 100 candidates and
-// 2 new requests per vehicle, 10,000 exploration work units, and k = 8 relocation target vehicles for G2 (none for
-// INS).
-// The decoder reads the Shadow network relative to the process working directory, so the test points it at the
-// fixture folder.
 public sealed class FinalGenerationLimitsTests
 {
     [Theory]

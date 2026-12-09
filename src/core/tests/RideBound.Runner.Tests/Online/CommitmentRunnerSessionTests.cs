@@ -7,14 +7,6 @@ using RideBound.Runner.Tests.Final;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// The commitment rules of a Runner session: a promise is published with a produced certificate and enters the
-/// commitment ledger only when its decision is acknowledged; no checkpoint is taken while a decision is pending. Checked on the final experiment's
-/// configuration, the T1 session FS-G2-SHRC71-CL.light-v1 of <see cref="FinalRuns"/>, run inside the test process.
-/// Its policy opens a promise when the booking is confirmed,
-/// so the decision for epoch 1 accepts the first rider without a promise and the decision for epoch 2 publishes the
-/// first one.
-/// </summary>
 public sealed class CommitmentRunnerSessionTests
 {
     private static readonly FinalRun Run = FinalRuns.Get("FS-G2-SHRC71-CL.light-v1");
@@ -102,8 +94,6 @@ public sealed class CommitmentRunnerSessionTests
 
     private static byte[] Batch(int epoch) => Utf8(Scenario("eventBatch")[epoch - 1]);
 
-    /// <summary>The adapter's acknowledgement of the decision made for the batch of <paramref name="epoch"/>, sent
-    /// with <paramref name="epochId"/> in place of that epoch when given.</summary>
     private static byte[] DecisionApplied(int epoch, Sha256Hex decisionHash, long? epochId = null)
     {
         var batch = JsonNode.Parse(Scenario("eventBatch")[epoch - 1])!;

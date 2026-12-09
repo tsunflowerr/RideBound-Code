@@ -8,8 +8,6 @@ namespace RideBound.Algorithms.Tests.Policies;
 
 public sealed class SelectionApplierTests
 {
-    // Limits these small states fit in (10,000 candidates, 4 new requests); each test checks that
-    // generation cut nothing.
     private static readonly CandidateGenerationOptions Options = new(10_000, 4);
 
     [Fact]

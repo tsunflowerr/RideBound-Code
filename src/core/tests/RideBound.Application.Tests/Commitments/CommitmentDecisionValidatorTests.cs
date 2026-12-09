@@ -108,8 +108,6 @@ public sealed class CommitmentDecisionValidatorTests
             current.PartySize,
             "silently-changed-service-class",
             current.CommitmentPolicyId).Value!;
-        // The fixture's candidate run, built the same way with the mutated request: the vehicle starts on the reduced
-        // state's route, takes the request, and gets the candidate route after the two epochs.
         var reducedVehicle = fixture.Context.ReducedState.Run.Vehicles[ApplicationTestData.VehicleId];
         var vehicle = VehicleState.Create(
             ApplicationTestData.VehicleId,

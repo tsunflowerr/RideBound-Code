@@ -112,16 +112,8 @@ public sealed class Wp4RunnerConfigurationTests
         }
     }
 
-    /// <summary>The refusal of every selectionObjectiveOrder other than cost-first, and of an absent key.</summary>
     private const string StabilityFirstRefusal = "'$.selectionObjectiveOrder' must be 'cost-first'.";
 
-    /// <summary>
-    /// Text of the Tier-3 WP4 configuration file `wp4-tier3-v2.json`
-    /// (file SHA-256 66e9b59249d9491d520f3ed592e8c878a0d3b100e39432d5f4b73321617b4518), the one
-    /// every archived T3.8 run used. The binding hashes its canonical form, so the whitespace of
-    /// this copy does not matter. It has no `selectionObjectiveOrder` key, so the Runner refuses it;
-    /// <see cref="Tier3CostFirstJson"/> adds cost-first and turns the solver execution evidence off.
-    /// </summary>
     private const string Tier3Wp4V2Json =
         """
         {
@@ -151,10 +143,6 @@ public sealed class Wp4RunnerConfigurationTests
         }
         """;
 
-    /// <summary>
-    /// The tier-3 text with `"selectionObjectiveOrder": "cost-first"` and `"emitSolverExecutionEvidence": false`, the
-    /// only values of these keys the Runner accepts.
-    /// </summary>
     private static readonly string Tier3CostFirstJson = Tier3Wp4V2Json
         .Replace(
             "\"lateBoarding\": \"record-v1\"",
@@ -168,8 +156,6 @@ public sealed class Wp4RunnerConfigurationTests
     [Fact]
     public void A_per_rider_drop_budget_is_accepted_by_C1_only_under_cost_first()
     {
-        // A Rule C per-rider drop budget runs under cost-first; any other order is the removed
-        // stability-first ranking and is refused.
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(
             TestPaths.Root(),
             "configs",
@@ -263,8 +249,6 @@ public sealed class Wp4RunnerConfigurationTests
     [Fact]
     public void A_planning_forecast_is_optional_closed_and_parsed_to_the_exact_doubles()
     {
-        // Omitted keeps the archived content hash; factors are decimal strings
-        // because canonical JSON holds integers only.
         var commitment = CommitmentConfiguration();
         string WithForecast(string value) => FinalJson(json => json["planningForecast"] = JsonNode.Parse(value));
 
@@ -297,12 +281,6 @@ public sealed class Wp4RunnerConfigurationTests
         }
     }
 
-    /// <summary>
-    /// An archived configuration file with `"selectionObjectiveOrder": "cost-first"`, `"lateBoarding": "record-v1"` and
-    /// `"commitmentRecovery": "no-worse-than-reference-v1"` added, the only values the Runner accepts (the archived files
-    /// have none of these keys; an absent order key selected stability-first, an absent lateBoarding key the
-    /// late-boarding rejection, and an absent commitmentRecovery key the fail-closed recovery mode).
-    /// </summary>
     private static string ArchivedCostFirst(string fileName) =>
         Edit(
             File.ReadAllText(Path.Combine(TestPaths.Root(), "configs", "test", fileName)),
@@ -321,8 +299,6 @@ public sealed class Wp4RunnerConfigurationTests
                 "test",
                 "wp3-boundary-test-v1.json")));
 
-    /// <summary>The final C1 configuration (<see cref="Final.FinalRuns.FinalC1Wp4WithoutShadow"/>) as JSON text,
-    /// after <paramref name="edit"/>.</summary>
     private static string FinalJson(Action<JsonObject>? edit = null)
     {
         var json = Final.FinalRuns.FinalC1Wp4WithoutShadow();

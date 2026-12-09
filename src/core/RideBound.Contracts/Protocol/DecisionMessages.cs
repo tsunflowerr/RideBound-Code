@@ -487,8 +487,6 @@ public static class DecisionPayloadCodec
                     nameof(payload));
             }
 
-            // This validates certificate version, collections, counts and witnesses
-            // before any bytes are emitted.
             _ = ProtocolPayloadReader.Write(
                 writer => CommitmentContractCodec.WriteCertificateBody(
                     writer,
@@ -704,7 +702,6 @@ public static class DecisionPayloadCodec
                     "Unknown solver status."));
         }
 
-        // The Runner no longer writes solver execution evidence; a decision that has it keeps it as opaque JSON.
         JsonElement? executionEvidence = element.TryGetProperty("executionEvidence", out var evidenceElement)
             ? evidenceElement.Clone()
             : null;

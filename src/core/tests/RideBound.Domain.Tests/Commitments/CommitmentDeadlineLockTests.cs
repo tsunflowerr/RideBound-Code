@@ -5,15 +5,6 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Domain.Tests.Commitments;
 
-/// <summary>
-/// Research probe for the deadline family. A deadline compares the candidate drop ETA
-/// with the rider's INITIAL promise, not with the exogenous projection; it is relaxed, so
-/// a candidate must also be later than the exogenous projection to fail it (see
-/// CommitmentRelaxedDeadlineLockTests). Disabled unless a deadline is configured.
-/// The deadline is 1000 permille, so its slack is the rider's whole ride-time slack,
-/// pickup0 + maxRide - drop0: the anchor picks up at 0 and drops at Anchor, so the maximum
-/// ride time Anchor + Slack gives the deadline slack Slack.
-/// </summary>
 public sealed class CommitmentDeadlineLockTests
 {
     private const long Anchor = 900_000;
@@ -100,8 +91,6 @@ public sealed class CommitmentDeadlineLockTests
     [Fact]
     public void Favourable_drift_never_trips_the_deadline_on_the_no_op()
     {
-        // Corollary on drift direction: when the kept route has become EARLIER than
-        // the initial promise by more than the slack, the deadline still keeps the no-op.
         var early = Projection(Anchor - Slack - 1);
 
         var witnesses = Evaluate(Policy(deadline: true), early, early, Projection(Anchor));
@@ -125,8 +114,6 @@ public sealed class CommitmentDeadlineLockTests
     [Fact]
     public void The_deadline_witness_follows_a_lock_on_a_later_sorting_dimension()
     {
-        // "drop_eta_ms" sorts before "pickup_eta_ms", so without the append rule the
-        // deadline would displace a pickup lock from the first position.
         var policy = Policy(deadline: true, finalConfirmationLocks: PromiseLock.PickupEta);
         var exogenous = Projection(Anchor);
         var candidate = Projection(Anchor + Slack + 1, pickupMs: 1);
@@ -150,8 +137,6 @@ public sealed class CommitmentDeadlineLockTests
     [Fact]
     public void Extreme_canonical_times_do_not_overflow()
     {
-        // The anchor at 0 has a zero ride, so the maximum ride time Slack gives the slack Slack;
-        // the anchor at the maximum leaves no ride-time slack at all.
         var zero = Projection(0);
         var max = Projection(DomainLimits.MaxCanonicalInteger);
 

@@ -34,8 +34,6 @@ public sealed partial class RunnerSession
 
         var committed = CanonicalOf(_onlineCoordinator.CommittedState);
 
-        // The checkpoint re-derives the committed state's bytes without any cache: a stale
-        // fragment (an entity mutated in place) fails the session instead of passing silently.
         if (!OnlineStateCanonicalWriter.Write(_onlineCoordinator.CommittedState, null)
                 .ContentEquals(committed))
         {
@@ -46,12 +44,6 @@ public sealed partial class RunnerSession
                 envelope);
         }
 
-        // The response is the canonical envelope line of the full checkpoint, built
-        // around the cached canonical state instead of from copies of it. The shell is the same
-        // checkpoint with an empty online state; its canonical line is split at that empty
-        // object and the state's own canonical bytes are written there. Canonical JSON writes an
-        // object member's value in place, so the line equals the canonical line of the full
-        // envelope, and the hash streams the same canonical content.
         using var emptyState = JsonDocument.Parse("{}"u8.ToArray());
         var shell = new CheckpointContent(
             _manifestHash,

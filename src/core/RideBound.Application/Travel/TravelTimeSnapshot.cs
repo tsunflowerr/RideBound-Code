@@ -34,10 +34,6 @@ public sealed class TravelTimeSnapshot : ITravelTimeLookup
 
     public IReadOnlyDictionary<TravelArc, Duration> TravelTimes => _travelTimes;
 
-    /// <summary>
-    /// Planning forecast attached by the Runner configuration (closed-loop forecast); null
-    /// holds the snapshot flat. Not part of the snapshot's identity or canonical state.
-    /// </summary>
     public TravelTimeForecast? Forecast { get; }
 
     /// <summary>The same snapshot (shared arcs) with the given planning forecast.</summary>

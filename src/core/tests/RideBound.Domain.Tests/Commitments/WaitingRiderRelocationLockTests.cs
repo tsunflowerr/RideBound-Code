@@ -4,10 +4,6 @@ using RideBound.Domain.Requests;
 
 namespace RideBound.Domain.Tests.Commitments;
 
-/// <summary>
-/// The waiting-rider relocation flag lifts the accepted-assignment vehicle lock for a confirmed
-/// waiting rider only; every other rule and lifecycle keeps its locks.
-/// </summary>
 public sealed class WaitingRiderRelocationLockTests
 {
     private static readonly RideRequest Accepted =

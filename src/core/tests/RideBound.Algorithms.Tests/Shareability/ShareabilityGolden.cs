@@ -3,13 +3,6 @@ using RideBound.Algorithms.Shareability;
 
 namespace RideBound.Algorithms.Tests.Shareability;
 
-/// <summary>
-/// Reader and checker of golden shareability scores produced by the comparison emulator's own
-/// scorer (sscore.js makeScorer and lambda.js; src/datagen/export_network.js toy writes the cases;
-/// the source hashes are in the file). A case passes only when every double is bit-identical and
-/// every count is equal.
-/// Also linked into the full-network gate outside the repository.
-/// </summary>
 internal static class ShareabilityGolden
 {
     public sealed record Outcome(int Cells, int Cases, int NonZero, int WithArc, int WeightVectors, IReadOnlyList<string> Failures);

@@ -14,11 +14,6 @@ using RideBound.Runner.StateAudit;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// A state in which one waiting rider was moved (G2) checkpoints exactly: the Runner's canonical writer and the
-/// reference path give the same bytes, with the rider on the receiver, both accepted sets and the switch-count revision
-/// in its ledger.
-/// </summary>
 public sealed class WaitingRiderRelocationCheckpointTests
 {
     private static readonly RequestId Rider = new("request-1");
@@ -46,10 +41,6 @@ public sealed class WaitingRiderRelocationCheckpointTests
         Assert.Equal(1, current.BudgetAfter.VehicleSwitchCount);
     }
 
-    /// <summary>
-    /// The validated state of one decision that moves the waiting rider from vehicle-1 to vehicle-2 (both idle at the
-    /// pickup node), under a policy with waiting-rider relocation and the pickup ratchet.
-    /// </summary>
     private static OnlineState MovedState()
     {
         var request = RideRequest.CreatePending(

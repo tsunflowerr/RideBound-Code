@@ -126,12 +126,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void Cost_first_C1_ranks_the_same_gated_candidates_by_cost_and_picks_a_cheaper_plan()
     {
-        // End to end below the Runner: the solver sees exactly the candidates the C1
-        // assessment keeps, ranked with the C1 levels (cost-first), and the decision is the plan an
-        // independent pick over those candidates gives: most new requests, then lowest cost, then
-        // lowest candidate id. The Runner's validation accepts it.
-        // In at least one published seed the cost level decides between plans that accept the same
-        // number of requests.
         var costDecides = 0;
 
         for (var seed = 0; seed < 64; seed++)
@@ -195,12 +189,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void An_exhausted_budget_prunes_disturbing_candidates_but_retains_zero_delta_options()
     {
-        // The gate-level safety property that makes a finite commitment budget
-        // usable: the no-op
-        // carries a zero decision delta for everyone, so `after == before` and
-        // it can never be pruned by the budget gate. Without this invariant a
-        // tight budget could remove the safety option and take the assessor down
-        // through C1_VEHICLE_HAS_NO_FEASIBLE_CANDIDATE.
         var fixture = CreateState(seed: 3);
         var generated = new InsertionCandidateGenerator().Generate(
             fixture.State,
@@ -210,8 +198,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
             generated.VehicleCandidates!.Single().Candidates.Count > 1,
             "The fixture must offer more than the no-op for this to prove anything.");
 
-        // One millisecond of cumulative drop-ETA drift: anything that touches a
-        // live promise is out.
         var exhausted = new CommitmentMechanismContext(
             fixture.BeforeEventState,
             fixture.State,
@@ -231,9 +217,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
             retained.Count < generated.VehicleCandidates!.Single().Candidates.Count,
             "A one-millisecond budget must prune at least one disturbing plan.");
 
-        // But the vehicle always keeps a legal option. This test stops at the
-        // assessor boundary; it deliberately makes no claim about the later
-        // fleet-selection action (accept, defer or reject).
         Assert.Contains(retained, candidate => candidate.IsNoOp);
         var commitmentPrunes = assessed.Batch.FeasibleCandidateSets.Single()
             .PrunedCandidates
@@ -246,19 +229,11 @@ public sealed class ExactSmallCommitmentDifferentialTests
                 value.CommitmentWitnesses!,
                 witness => Assert.False(string.IsNullOrWhiteSpace(witness.Code))));
 
-        // Serving a newcomer is not itself a budget cost. A plan that seats one
-        // without delaying anybody's promised drop-off stays legal at any
-        // budget. Whether such an option is selected is tested at the policy
-        // boundary elsewhere.
         Assert.All(
             retained,
             candidate => Assert.Equal(0, DecisionInducedDropEtaMs(exhausted, candidate)));
     }
 
-    /// <summary>
-    /// The decision-induced drop-ETA change a candidate publishes, summed over its riders, from
-    /// the validation the C1 assessment runs for it.
-    /// </summary>
     private static long DecisionInducedDropEtaMs(
         CommitmentMechanismContext context,
         InsertionCandidate candidate)
@@ -281,11 +256,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void C1_fails_closed_with_a_typed_witness_when_a_vehicle_loses_every_candidate()
     {
-        // A configuration whose policy catalog does not declare the policy the
-        // requests were booked under is exactly the misconfiguration that must
-        // never degrade into a silently empty candidate set: the solver would
-        // then face a vehicle with no selectable option. This asserts the
-        // fail-closed contract and that the diagnosis is machine-readable.
         var fixture = CreateState(seed: 3);
         var generated = new InsertionCandidateGenerator().Generate(
             fixture.State,
@@ -351,9 +321,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void C1_fail_closed_cites_the_safety_no_op_when_every_candidate_is_rejected()
     {
-        // The incumbent was booked under a policy the catalog does not declare, so the
-        // validator rejects every candidate, the no-op included. The witness must cite
-        // the no-op itself.
         var (generated, _, _, _, context) = EveryCandidateRejected();
 
         var assessed = new HardVectorCandidateAssessor().AssessAndFilter(
@@ -421,10 +388,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void A_relaxed_deadline_keeps_exactly_the_candidates_no_later_than_the_deadline_or_the_kept_route()
     {
-        // DL-HZ. The kept route drops the incumbent at e and the independent oracle gives every
-        // candidate's incumbent drop p. For each permille share a and first promise p0 the deadline
-        // is d = p0 + round(a * (pickup0 + maxRide - p0)), and the relaxed deadline keeps exactly the
-        // candidates with p <= max(d, e).
         var fixture = CreateState(seed: 3);
         var generated = new InsertionCandidateGenerator().Generate(
             fixture.State,
@@ -452,9 +415,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
 
         foreach (var permille in new[] { 1, 10 })
         {
-            // Every first promise from the pickup (a first promise cannot drop the incumbent before
-            // it was picked up) to the kept drop plus the second delay, so the deadline crosses the
-            // kept route and the first two delays.
             for (var initial = pickup; initial <= kept + delays[1]; initial++)
             {
                 var deadline = initial + (long)Math.Round(
@@ -490,10 +450,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
     [Fact]
     public void A_relaxed_deadline_decision_serves_the_new_rider_as_normal_operation()
     {
-        // Drift carried the kept route 1 ms past the deadline: a first promise 6 ms before the kept
-        // drop plus 1 permille of its ride-time slack (round(4.916) = 5 ms). The relaxed rule bounds
-        // the incumbent by the kept route, so the policy still serves the new rider, and the decision
-        // validates as the Runner validates it, with no breach.
         var fixture = CreateState(seed: 3);
         var context = SlackDeadlineContext(fixture, fixture.BaselineDrop.Milliseconds - 6, permille: 1);
 
@@ -571,10 +527,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
             context.PublicationScope,
             context.SourceEventSequence);
 
-    /// <summary>
-    /// Exact lexicographic enumeration of every one-option-per-vehicle assignment; it
-    /// records the last problem so a test can inspect the objective hierarchy.
-    /// </summary>
     private sealed class EnumeratingSolver : ICandidateSelectionSolver
     {
         public CandidateSelectionProblem? LastProblem { get; private set; }
@@ -649,10 +601,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
                 bounds).Value!;
     }
 
-    /// <summary>
-    /// A relaxed (DL-HZ) deadline of <paramref name="permille"/> of the ride-time slack of the given
-    /// first promise, with no budget limit.
-    /// </summary>
     private static CommitmentMechanismContext SlackDeadlineContext(
         Fixture fixture,
         long initialDropMs,
@@ -675,10 +623,6 @@ public sealed class ExactSmallCommitmentDifferentialTests
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-    /// <summary>
-    /// The incumbent's only ledger entry is an initial promise at the kept pickup
-    /// ETA and the given drop ETA; the policy is the one the incumbent booked.
-    /// </summary>
     private static CommitmentMechanismContext PromiseContext(
         Fixture fixture,
         long initialDropMs,

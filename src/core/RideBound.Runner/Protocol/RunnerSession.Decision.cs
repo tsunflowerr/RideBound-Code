@@ -8,17 +8,8 @@ using RideBound.Runner.Mapping;
 
 namespace RideBound.Runner.Protocol;
 
-// The dispatch decision for one event batch: map and reduce the events, run the dispatch step
-// (Algorithms/Dispatch/DispatchStep.cs: the policy, the second validation, exogenous breaches and
-// Shadow classes), hash and stage its state, and build the certificate and the actions.
 public sealed partial class RunnerSession
 {
-    /// <summary>
-    /// The configured planning forecast rides on every travel snapshot the adapter
-    /// sends. One instance per snapshot, so the
-    /// reference comparisons of snapshots keep their meaning; without a forecast the batch is
-    /// returned as it is.
-    /// </summary>
     private InternalEventBatch WithPlanningForecast(InternalEventBatch batch)
     {
         if (_wp4Configuration.PlanningForecast is not { } forecast
@@ -103,8 +94,6 @@ public sealed partial class RunnerSession
         // The staged state is identified, not hashed.
         var stagedHash = lightStateAfterHash;
 
-        // A validated decision keeps no route that a commitment gate rejected, so it is always normal operation
-        // and carries no breach witness.
         var certificate = new CertificateShell(
             CertificateStatus.Produced,
             "VALIDATED",

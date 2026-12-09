@@ -11,23 +11,11 @@ using RideBound.Domain.Validation;
 
 namespace RideBound.Algorithms.Tests.Policies;
 
-/// <summary>
-/// A comparison of budget arms is only meaningful if a commitment budget binds every
-/// arm exactly as configured. That property is not an operational convention — it is
-/// decided by the configured policies that the validator scores the decision of
-/// <c>SolverBackedRidePoolingPolicy</c> against. These tests pin
-/// them so a later edit cannot silently make one arm easier or harder than the
-/// published comparison claims.
-/// </summary>
 public sealed class EffectivePolicyFairnessTests
 {
     private const string PolicyId = "uniform-v1";
     private const long DropEtaHardLimit = 30_000;
 
-    /// <summary>
-    /// No declared kind is exempt from the cumulative burden limits: the baseline arms
-    /// that were scored without them (B1 to B4) were removed, and C1 keeps them.
-    /// </summary>
     private static readonly RidePoolingPolicyKind[] ExemptKinds = [];
 
     [Theory]
@@ -42,10 +30,6 @@ public sealed class EffectivePolicyFairnessTests
             Fingerprint(policy));
     }
 
-    /// <summary>
-    /// The drop-ETA deadline is a research probe for the deadline family. Like every
-    /// cumulative limit it binds the commitment arms as configured.
-    /// </summary>
     [Theory]
     [InlineData(RidePoolingPolicyKind.RideBoundHardVector)]
     public void A_commitment_arm_keeps_a_configured_deadline(RidePoolingPolicyKind kind)
@@ -57,11 +41,6 @@ public sealed class EffectivePolicyFairnessTests
             Fingerprint(policy));
     }
 
-    /// <summary>
-    /// A policy kind added later must make a deliberate choice. Landing in the default
-    /// branch silently exempts the new arm from every limit — the exact failure mode
-    /// that would make a published comparison unfair without any test going red.
-    /// </summary>
     [Fact]
     public void Every_declared_policy_kind_is_classified_deliberately()
     {
@@ -161,10 +140,6 @@ public sealed class EffectivePolicyFairnessTests
                         : CommitmentPhase.AllActive)),
             dropEtaDeadlineSlackPermille: deadlinePermille);
 
-    /// <summary>
-    /// The effective-policy decision is taken before the solver runs, so the cheapest
-    /// solver that still drives the policy to a valid safe fallback is enough here.
-    /// </summary>
     private sealed class NoIncumbentSolver : ICandidateSelectionSolver
     {
         public CandidateSelectionSolveResult Solve(

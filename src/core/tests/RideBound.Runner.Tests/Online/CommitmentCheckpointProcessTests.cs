@@ -5,17 +5,8 @@ using RideBound.Runner.Tests.Final;
 
 namespace RideBound.Runner.Tests.Online;
 
-/// <summary>
-/// Checkpoints of the final experiment's configuration, through child Runner processes started with the final runs'
-/// argument vector (the T1 runs FS-G2-SHRC71-CL of <see cref="FinalRuns"/>).
-/// </summary>
 public sealed class CommitmentCheckpointProcessTests
 {
-    /// <summary>
-    /// The streamed checkpoint line equals, byte for byte, the line the envelope path
-    /// builds from the same content (old hash, Encode, envelope, canonical NDJSON). Checked on every
-    /// checkpoint of the session.
-    /// </summary>
     [Fact]
     public async Task Streamed_checkpoint_line_equals_the_envelope_path_line()
     {

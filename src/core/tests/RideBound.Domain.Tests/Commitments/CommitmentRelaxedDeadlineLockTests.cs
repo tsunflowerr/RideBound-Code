@@ -5,15 +5,6 @@ using RideBound.Domain.Routes;
 
 namespace RideBound.Domain.Tests.Commitments;
 
-/// <summary>
-/// Research probe for the relaxed deadline (DL-HZ): the one-sided deadline measured from the
-/// rider's initial promise <c>p0</c> is lifted to the kept route when drift has already
-/// carried it past <c>p0 + slack</c>, so a candidate fails only when its drop ETA is later
-/// than <c>max(p0 + slack, e)</c>, with <c>e</c> the exogenous (kept-route) projection.
-/// The deadline is 1000 permille, so its slack is the rider's whole ride-time slack,
-/// pickup0 + maxRide - drop0: the first promise picks up at 0 and drops at Anchor, so a
-/// maximum ride time of Anchor + slack gives the deadline slack <c>slack</c>.
-/// </summary>
 public sealed class CommitmentRelaxedDeadlineLockTests
 {
     private const long Anchor = 900_000;

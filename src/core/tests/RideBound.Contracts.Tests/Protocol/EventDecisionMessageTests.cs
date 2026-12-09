@@ -135,8 +135,6 @@ public sealed class EventDecisionMessageTests
     [Fact]
     public void Solver_execution_evidence_is_kept_as_opaque_json()
     {
-        // The Runner no longer writes solver execution evidence. A decision that has it decodes with the
-        // evidence kept as it is, whatever its content, and encodes it back unchanged.
         const string evidence = """{"evidenceVersion":"9.9.9","anything":[1,{"nested":true}]}""";
 
         var decoded = DecodeSolverEvidence(evidence);

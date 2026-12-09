@@ -98,8 +98,6 @@ public sealed class CommitmentPolicy
                 nameof(finalConfirmationLocks));
         }
 
-        // A ratchet needs an order on the field. Vehicle and stop identities have
-        // none, so only the pickup ETA can be relaxed this way.
         if ((ratchetLocks & ~PromiseLock.PickupEta) != 0)
         {
             throw new ArgumentOutOfRangeException(
@@ -123,8 +121,6 @@ public sealed class CommitmentPolicy
                 "A slack-proportional deadline must be 1 to 1000 permille.");
         }
 
-        // The slack-proportional budget is the drop_eta_total_ms hard limit of each rider, so a
-        // fixed hard limit on the same dimension would leave two limits for one ledger value.
         if (dropEtaBudgetSlackPermille is not null
             && materialized.Single(value => value.Dimension == CommitmentDimension.DropEtaTotalMs)
                 .HardLimit is not null)
@@ -134,9 +130,6 @@ public sealed class CommitmentPolicy
                 nameof(dropEtaBudgetSlackPermille));
         }
 
-        // Relocation lifts the vehicle lock of a waiting rider. A final-confirmation vehicle
-        // lock, or a zero switch limit while waiting, would forbid every move and leave the
-        // flag silently inert, so both are rejected.
         if (waitingRiderRelocation
             && (finalConfirmationLocks & PromiseLock.Vehicle) != 0)
         {
@@ -173,23 +166,12 @@ public sealed class CommitmentPolicy
         DropEtaShadowAllocation = dropEtaShadowAllocation;
     }
 
-    /// <summary>
-    /// Shadow Control: an allowed rider gets its whole slack and a guaranteed rider
-    /// none, so the class scales the policy's one slack-proportional limit, a budget or a deadline
-    /// of exactly 1000 permille. With both, the class would have no single meaning.
-    /// </summary>
+    // Shadow chỉ dùng được khi chính sách có đúng một giới hạn 1000 phần nghìn (hạn mức cộng dồn hoặc hạn chót).
     public static bool ShadowScalesOneLimit(int? budgetSlackPermille, int? deadlineSlackPermille) =>
         (budgetSlackPermille == 1000 && deadlineSlackPermille is null)
         || (deadlineSlackPermille == 1000 && budgetSlackPermille is null);
 
-    /// <summary>
-    /// The rider's drop slack at the first published promise, scaled by a permille share
-    /// (Elmi et al. 2026, Ordinary Control):
-    /// round(permille / 1000 * max(0, pickup0 + maxRide - drop0)), half away from zero.
-    /// The slack is the room the ride-time limit leaves after the first promise, so it is
-    /// fixed when the promise opens and never re-measured. The arithmetic is in IEEE double,
-    /// exactly as the emulator's Math.round(alpha * slack), and the value is non-negative.
-    /// </summary>
+    // round(permille / 1000 * δ), với δ = max(0, giờ đón + thời gian ngồi xe tối đa - giờ trả) ở lần báo giờ đầu.
     public static long SlackProportionalLimit(
         PromiseProjection initialPromise,
         Duration maximumRideTime,
@@ -202,9 +184,6 @@ public sealed class CommitmentPolicy
             throw new ArgumentOutOfRangeException(nameof(permille));
         }
 
-        // Canonical non-negative integers below 2^53, so the sums fit in a long. The slack
-        // converts to double without loss only below 2^53 ms (about 285,000 years); beyond
-        // that the limit may leave the canonical range and the Duration constructor throws.
         var slack = Math.Max(
             0L,
             initialPromise.PickupEta.Milliseconds
@@ -216,10 +195,7 @@ public sealed class CommitmentPolicy
             MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>
-    /// Drop deadline slack of one rider: the slack-proportional share of the rider's first
-    /// promise; null when the policy has no deadline.
-    /// </summary>
+    // Độ nới hạn chót giờ trả: 0 với nhóm Guaranteed, còn lại theo tỉ lệ của δ; null khi không có hạn chót.
     public Duration? DeadlineSlackFor(
         PromiseProjection? initialPromise,
         Duration maximumRideTime,
@@ -242,10 +218,7 @@ public sealed class CommitmentPolicy
             : new Duration(SlackProportionalLimit(initialPromise, maximumRideTime, permille));
     }
 
-    /// <summary>
-    /// Per-rider drop_eta_total_ms hard limit of a slack-proportional budget; null when the
-    /// policy uses the dimension's fixed limit (or none).
-    /// </summary>
+    // Hạn mức cộng dồn của khách: 0 với nhóm Guaranteed, còn lại theo tỉ lệ của δ; null khi không dùng.
     public long? DropEtaTotalLimitFor(
         PromiseProjection? initialPromise,
         Duration maximumRideTime,
@@ -268,11 +241,7 @@ public sealed class CommitmentPolicy
             : SlackProportionalLimit(initialPromise, maximumRideTime, permille);
     }
 
-    /// <summary>
-    /// Shadow Control: bSH = round(aSH * slack), so a guaranteed rider (aSH = 0) has a zero
-    /// allowance and an allowed rider (aSH = 1) the 1000-permille limit. Under Shadow every rider
-    /// with a promise has a class; a missing one is a broken invariant.
-    /// </summary>
+    // Chỉ đúng khi chính sách dùng Shadow và khách thuộc nhóm Guaranteed; dùng Shadow mà khách chưa có nhóm là lỗi.
     private bool IsGuaranteed(ShadowAllocation? shadowAllocation)
     {
         if (!DropEtaShadowAllocation)
@@ -289,10 +258,6 @@ public sealed class CommitmentPolicy
         };
     }
 
-    /// <summary>
-    /// Shadow Control (Elmi et al. 2026). The rider's class, frozen at its first
-    /// promise, scales the 1000-permille slack-proportional budget (SHRC) or deadline (SHHZ).
-    /// </summary>
     public bool DropEtaShadowAllocation { get; }
 
     /// <summary>True when a rule of this policy reads the rider's initial promise.</summary>
@@ -308,40 +273,11 @@ public sealed class CommitmentPolicy
 
     public PromiseLock FinalConfirmationLocks { get; }
 
-    /// <summary>
-    /// Locked ETA fields the decision may still improve. A field named here is
-    /// violated only when the candidate moves it later than the exogenous
-    /// projection; moving it earlier is allowed. This is the one-sided guarantee
-    /// used in the ride-pooling literature, where a matched request's latest
-    /// pickup time is tightened to the expected pickup time and never loosened.
-    /// Empty by default, so a lock keeps its exact-equality meaning.
-    /// </summary>
     public PromiseLock RatchetLocks { get; }
 
-    /// <summary>
-    /// Slack-proportional cumulative budget (rule C with the budget of Elmi et al. 2026,
-    /// RCE in the study notation): each rider's drop_eta_total_ms hard limit is
-    /// <see cref="SlackProportionalLimit"/> of its first promise. Replaces the dimension's
-    /// fixed hard limit, which must then be absent. Research probe; null disables the rule.
-    /// </summary>
     public int? DropEtaBudgetSlackPermille { get; }
 
-    /// <summary>
-    /// Slack-proportional deadline on the drop ETA (Elmi et al. 2026 Ordinary Control, relaxed as
-    /// EOHZ), measured from the rider's FIRST published promise: each rider's deadline slack is
-    /// <see cref="SlackProportionalLimit"/> of its first promise. The deadline is relaxed to the
-    /// later of the initial promise plus the slack and the exogenous (kept-route) projection: a
-    /// candidate fails only if its drop ETA is later than both. Drift alone never trips it, so the
-    /// safety no-op is never rejected by it. Only a later drop ETA can break it, never an earlier one.
-    /// Research probe; null disables the rule.
-    /// </summary>
     public int? DropEtaDeadlineSlackPermille { get; }
 
-    /// <summary>
-    /// Waiting-rider relocation (G2): the accepted-assignment vehicle lock is lifted for a
-    /// confirmed waiting rider, so one decision may move it to another vehicle. Accepted
-    /// (unconfirmed) and onboard riders keep the lock. Research probe; false keeps every
-    /// rider on its vehicle.
-    /// </summary>
     public bool WaitingRiderRelocation { get; }
 }

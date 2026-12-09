@@ -11,14 +11,8 @@ using RideBound.Tests;
 
 namespace RideBound.Runner.Tests.Final;
 
-/// <summary>
-/// The final experiment's Runner configuration on a tiny closed-loop scenario (Fixtures/README.md): the four final
-/// arms (G2 = insertion plus waiting-rider relocation) and the two insertion-only (INS) arms, each in the final
-/// runs' light-v1 audit mode, with solver evidence off.
-/// </summary>
 internal sealed record FinalRun(string Name, string Arm, string Commitment, string Wp4, string Binding)
 {
-    /// <summary>The final runs' exact argument vector (relative paths; the working directory is Fixtures/).</summary>
     public IReadOnlyList<string> Arguments =>
     [
         "--mode", "commitment",
@@ -33,9 +27,6 @@ internal sealed record FinalRun(string Name, string Arm, string Commitment, stri
 
 internal static partial class FinalRuns
 {
-    // Binding = policyConfigurationHash of the manifest: SHA-256 over the canonical commitment and WP4 files
-    // (Wp4PolicyConfigurationBinding). Recorded here so that a change of either file, or of the binding rule,
-    // shows up by name (see FinalConfigGoldenTests.The_run_table_binds_each_wp4_file_to_its_commitment_file).
     public static readonly IReadOnlyList<FinalRun> All =
     [
         new("FS-G2-SHRC71-CL.light-v1", "FS-G2-SHRC71-CL", "SHRC71", "G2-CL-light-v1", "cbfc7ec9477a1fe18b7e8aeeef2643311c437f63a3542141a99541d0af9caf49"),
@@ -46,11 +37,6 @@ internal static partial class FinalRuns
         new("INS-SHHZ-N.light-v1", "INS-SHHZ-N", "INS-SHHZ", "INS-N-light-v1", "cb5a783aeb0997f85b43fcfaad53931f56fcc8072fcc4f575823432cb58533f6"),
     ];
 
-    /// <summary>
-    /// The INS-SHRC-CL.light-v1 configuration on a scenario where a rider boards far earlier than promised, so the
-    /// session ends in an error at batch 11 (Fixtures/README.md). It is not in <see cref="All"/>: the theories over
-    /// <see cref="All"/> expect a session that runs to the end.
-    /// </summary>
     public static readonly FinalRun EarlyBoarding = All.Single(run => run.Name == "INS-SHRC-CL.light-v1") with
     {
         Name = "INS-SHRC-CL-early-boarding.light-v1",
@@ -67,10 +53,6 @@ internal static partial class FinalRuns
     public static string FixtureDirectory { get; } = Path.Combine(
         TestPaths.Root(), "tests", "RideBound.Runner.Tests", "Final", "Fixtures");
 
-    /// <summary>
-    /// Adapter-to-Runner lines of the run: hello, initializeRun (with the run's binding), a checkpoint request,
-    /// then eventBatch + checkpoint request per epoch, then shutdown. decisionApplied is added by the driver.
-    /// </summary>
     public static IReadOnlyList<string> ScenarioLines(FinalRun run) =>
         File.ReadAllLines(Path.Combine(FixtureDirectory, "scenarios", run.Arm + ".ndjson"))
             .Where(line => line.Length > 0)
@@ -79,7 +61,6 @@ internal static partial class FinalRuns
                 : line)
             .ToArray();
 
-    /// <summary>The whole session through a child Runner, once per test run (T1 and T3 share it).</summary>
     public static Task<RunnerProcessResult> SessionAsync(FinalRun run) =>
         Sessions.GetOrAdd(
             run.Name,
@@ -87,13 +68,6 @@ internal static partial class FinalRuns
                 () => RunnerProcess.RunAsync(run.Arguments, FixtureDirectory, ScenarioLines(run))))
             .Value;
 
-    /// <summary>
-    /// A Runner session for the run inside the test process, configured the way Program.cs configures the Runner
-    /// for the run's argument vector. The WP4 file names its network folder relative to the Runner's working
-    /// directory (Fixtures/), so here the same file is decoded with that folder as an absolute path, and the session
-    /// is bound to the shipped files (the run table's binding). It therefore answers with the bytes of the
-    /// command-line run.
-    /// </summary>
     public static RunnerSession NewSession(FinalRun run)
     {
         var (commitment, wp4, binding) = InProcessConfiguration(run);
@@ -104,8 +78,6 @@ internal static partial class FinalRuns
             wp4Configuration: wp4);
     }
 
-    /// <summary>The Runner host on in-memory streams, configured like <see cref="NewSession"/> and with the run's
-    /// line limit.</summary>
     public static Task<int> RunHostAsync(FinalRun run, Stream input, Stream output, TextWriter diagnostics)
     {
         var (commitment, wp4, binding) = InProcessConfiguration(run);
@@ -119,12 +91,6 @@ internal static partial class FinalRuns
             wp4Configuration: wp4);
     }
 
-    /// <summary>
-    /// The final C1 configuration for tests that build their own small scenario: Fixtures/wp4/INS-N-light-v1.json
-    /// (policy ridebound-hard-vector with selectionObjectiveOrder cost-first, booking-confirmation promises, light-v1
-    /// audit, solver evidence off) without its shadowAllocation block. Shadow needs a commitment configuration with
-    /// dropEtaShadowAllocation and the fixture network, which those tests do not use.
-    /// </summary>
     public static JsonObject FinalC1Wp4WithoutShadow()
     {
         var wp4 = JsonNode.Parse(File.ReadAllText(Path.Combine(FixtureDirectory, "wp4", "INS-N-light-v1.json")))!
@@ -133,15 +99,9 @@ internal static partial class FinalRuns
         return wp4;
     }
 
-    /// <summary>The lines of Fixtures/expected/&lt;run&gt;.txt after its header (format: <see cref="AssertRecordedStdout"/>).</summary>
     public static IReadOnlyList<string> RecordedLines(FinalRun run) =>
         File.ReadAllLines(Path.Combine(FixtureDirectory, "expected", run.Name + ".txt")).Skip(1).ToArray();
 
-    /// <summary>
-    /// Compares standard output with Fixtures/expected/&lt;run&gt;.txt. A line there that starts with "{" is the exact
-    /// stdout line; any other line is "&lt;messageType&gt; &lt;UTF-8 byte length&gt; &lt;sha256&gt;" of it (checkpoints, and the
-    /// decisions of most runs, to keep the fixtures small). The header holds length and SHA-256 of all of stdout.
-    /// </summary>
     public static void AssertRecordedStdout(FinalRun run, byte[] standardOutput)
     {
         var expected = File.ReadAllLines(Path.Combine(FixtureDirectory, "expected", run.Name + ".txt"));

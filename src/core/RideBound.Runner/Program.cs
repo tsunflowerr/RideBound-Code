@@ -1,10 +1,6 @@
 using RideBound.Runner.Configuration;
 using RideBound.Runner.Protocol;
 
-// The Runner accepts exactly one command line, the one the final runs used:
-//   --mode commitment --policy-config <commitment file> --wp4-config <WP4 file>
-//   --solver-seed-source manifest-master-seed [--maximum-line-bytes <1048576..1073741824>]
-// Every other command line exits with code 64.
 const string Usage =
     "Usage: RideBound.Runner --mode commitment --policy-config <path> --wp4-config <path> "
     + "--solver-seed-source manifest-master-seed [--maximum-line-bytes <1048576..1073741824>]";

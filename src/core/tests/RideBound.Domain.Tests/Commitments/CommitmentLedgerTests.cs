@@ -181,10 +181,6 @@ public sealed class CommitmentLedgerTests
         Assert.Single(first.Histories);
     }
 
-    /// <summary>
-    /// The persistent publication set must reject every identifier any earlier entry
-    /// used (the initial promise and earlier revisions).
-    /// </summary>
     [Fact]
     public void Revision_rejects_the_publication_identifier_of_any_earlier_entry()
     {

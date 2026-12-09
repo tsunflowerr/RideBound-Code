@@ -10,12 +10,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Runner.StateAudit;
 
-/// <summary>
-/// Per-entity canonical fragments of immutable domain objects, keyed by object identity.
-/// Every cached type is deeply immutable (get-only members over frozen collections or
-/// Array.AsReadOnly copies), so an object that is still referenced has the same canonical
-/// bytes forever. Entries disappear with their objects (ConditionalWeakTable).
-/// </summary>
 public sealed class OnlineStateCanonicalCache
 {
     internal ConditionalWeakTable<RideRequest, byte[]> Requests { get; } = new();
@@ -29,13 +23,6 @@ public sealed class OnlineStateCanonicalCache
     internal ConditionalWeakTable<CommitmentBreachRecord, byte[]> Breaches { get; } = new();
 }
 
-/// <summary>
-/// Direct writer of the canonical online state. It produces exactly the
-/// bytes of the reference path OnlineStateReferenceCanonicalizer.CanonicalizeReference, a test
-/// oracle in Runner.Tests (Utf8JsonWriter + CanonicalJson.Canonicalize), with member names in
-/// ordinal order as CanonicalJson sorts them. With a cache, unchanged entities are reused by
-/// reference.
-/// </summary>
 public static class OnlineStateCanonicalWriter
 {
     public static CanonicalSegments Write(OnlineState state, OnlineStateCanonicalCache? cache)
@@ -209,7 +196,6 @@ public static class OnlineStateCanonicalWriter
         item.End();
     }
 
-    // OnlineStateReferenceCanonicalizer.CanonicalizeReference, travelTimes (arcs by from, then to node id, ordinal).
     internal static void WriteTravelTimes(CanonicalBuffer buffer, TravelTimeSnapshot travel)
     {
         var item = new CanonicalObject(buffer);

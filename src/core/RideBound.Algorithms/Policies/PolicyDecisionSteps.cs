@@ -3,10 +3,6 @@ using RideBound.Algorithms.Commitments;
 
 namespace RideBound.Algorithms.Policies;
 
-/// <summary>
-/// The two closing steps of a dispatch decision: apply a fleet selection the caller has already validated, and
-/// turn a candidate generation failure into a decision failure.
-/// </summary>
 public static class PolicyDecisionSteps
 {
     internal static DispatchDecisionResult Finish(

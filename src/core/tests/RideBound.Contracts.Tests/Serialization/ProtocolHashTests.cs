@@ -19,11 +19,6 @@ public sealed class ProtocolHashTests
             hash.Value);
     }
 
-    /// <summary>
-    /// The light-v1 audit mode of the final runs: decision hash over {eventBatch, stateIdentityBefore} under its
-    /// own domain. Expected values come from an independent implementation of the framing; the canonical input is
-    /// passed in parts, as the Runner does.
-    /// </summary>
     [Fact]
     public void Published_light_decision_vector_matches_exact_sha256()
     {

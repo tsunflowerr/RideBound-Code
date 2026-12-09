@@ -9,11 +9,6 @@ using RideBound.Runner.Tests.Final;
 
 namespace RideBound.Runner.Tests.Protocol;
 
-/// <summary>
-/// The protocol rules of a Runner session (state edges, event ordering, retried batches, the decisionApplied
-/// handshake), checked on the final experiment's configuration: the T1 session FS-G2-SHRC71-CL.light-v1 of
-/// <see cref="FinalRuns"/>, run inside the test process. Its first event batch holds events 1-4 at epoch 1.
-/// </summary>
 public sealed class RunnerSessionTests
 {
     private static readonly FinalRun Run = FinalRuns.Get("FS-G2-SHRC71-CL.light-v1");
@@ -99,11 +94,6 @@ public sealed class RunnerSessionTests
         Assert.Equal(ProtocolHash.ZeroHash, session.PreviousDecisionHash);
     }
 
-    /// <summary>
-    /// The published duplicate fixture, sent unchanged twice to a session initialized with the fixture's run and
-    /// scenario identifiers. Its only event is a timer tick, and the first online state of a commitment session
-    /// needs a travel snapshot, so both copies get the same recoverable rejection and the session does not move.
-    /// </summary>
     [Fact]
     public void Published_duplicate_fixture_is_rejected_identically_twice_before_a_travel_snapshot()
     {
@@ -340,8 +330,6 @@ public sealed class RunnerSessionTests
         return Utf8(batch.ToJsonString());
     }
 
-    /// <summary>The first batch cut to its first event (the travel-time snapshot), numbered
-    /// <paramref name="sequence"/>.</summary>
     private static byte[] SingleEventBatch(long sequence) =>
         ChangedBatch(
             1,
@@ -370,7 +358,6 @@ public sealed class RunnerSessionTests
     private static JsonNode FirstArc(JsonNode batch) =>
         batch["payload"]!["events"]![0]!["payload"]!["snapshot"]!["arcs"]![0]!;
 
-    /// <summary>The adapter's acknowledgement of the decision made for the batch of <paramref name="epoch"/>.</summary>
     private static byte[] DecisionApplied(int epoch, Sha256Hex decisionHash)
     {
         var batch = JsonNode.Parse(BatchLine(epoch))!;
@@ -387,7 +374,6 @@ public sealed class RunnerSessionTests
         return Utf8(applied.ToJsonString());
     }
 
-    /// <summary>The decision line recorded for <paramref name="epoch"/> in the T1 golden (kept verbatim there).</summary>
     private static string RecordedDecision(int epoch) =>
         FinalRuns.RecordedLines(Run)
             .Where(line => line.StartsWith('{') && RunnerProcess.MessageType(line) == "decision")

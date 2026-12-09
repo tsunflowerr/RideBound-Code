@@ -9,13 +9,6 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Algorithms.Tests.Candidates;
 
-/// <summary>
-/// Locks the exact amount of work bounded generation performs on a loaded
-/// vehicle. The identity, cache and allocation optimizations in the generator
-/// are only legitimate while every one of these counts is unchanged: the search
-/// must dequeue the same nodes, project the same distinct routes and retain the
-/// same candidates. Timing is deliberately not asserted — only work.
-/// </summary>
 public sealed class CandidateSearchWorkProfileTests
 {
     [Theory]
@@ -42,9 +35,6 @@ public sealed class CandidateSearchWorkProfileTests
         Assert.Equal(expectedWorkUnits, loss.ExplorationWorkUnits);
         Assert.Equal(100, result.VehicleCandidates!.Single().Candidates.Count);
 
-        // One slack profile per distinct projected route. A regression that
-        // reintroduced a duplicate projection or weakened the memo key would
-        // move this number even though the decision stayed the same.
         Assert.Equal(expectedDistinctSlackProfiles, builder.BuildCount);
     }
 

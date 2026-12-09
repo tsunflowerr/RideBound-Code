@@ -11,20 +11,11 @@ using RideBound.Domain.Vehicles;
 
 namespace RideBound.Application.Tests.Commitments;
 
-/// <summary>
-/// The validator passes the rider's initial promise to the deadline rule. The kept route
-/// drifts between the initial promise and the reduced state; the candidate is the kept
-/// route or, where a test says so, the kept route with the drop delayed by 300 ms.
-/// </summary>
 public sealed class CommitmentDeadlineValidatorTests
 {
-    // Pickup window [1000, 2000] ms, 100 ms per arc: at t = 1000 the kept route
-    // drops the rider at 1200 ms, at t = 1500 it drops at 1700 ms.
     private const long Early = 1_000;
     private const long Late = 1_500;
 
-    // Either first promise leaves the rider a ride-time slack of pickup + 1000 ms max ride - drop
-    // = 900 ms, and 444 permille of it is round(399.6) = 400 ms of deadline slack.
     private const int Slack400 = 444;
 
     [Fact]
@@ -38,10 +29,6 @@ public sealed class CommitmentDeadlineValidatorTests
     [Fact]
     public void The_deadline_is_measured_from_the_first_promise_not_the_latest_revision()
     {
-        // First promise drops at 1200 ms, a later revision republished 1700 ms, the kept
-        // route still drops at 1700 ms and the candidate at 2000 ms. Against the revision the
-        // candidate moved 300 ms, inside the 400 ms slack; against the first promise it moved
-        // 800 ms, past the slack, and it is later than the kept route.
         var context = WithCandidateRoute(
             NoOpUnderDrift(
                 promiseAt: Early,
@@ -66,10 +53,6 @@ public sealed class CommitmentDeadlineValidatorTests
     [Fact]
     public void A_revision_outside_the_slack_does_not_move_the_anchor()
     {
-        // First promise drops at 1700 ms, a revision republished 1200 ms, the kept route
-        // drops at 1700 ms again and the candidate at 2000 ms: 800 ms late against the
-        // revision, but only 300 ms against the first promise, inside the 400 ms slack, so
-        // the candidate is kept.
         var context = WithCandidateRoute(
             NoOpUnderDrift(
                 promiseAt: Late,
@@ -91,7 +74,6 @@ public sealed class CommitmentDeadlineValidatorTests
         return context with { CandidateState = context.CandidateState with { Run = run } };
     }
 
-    /// <summary>A 300 ms waypoint at the pickup node just before the drop: the drop is 300 ms later.</summary>
     private static RoutePlan DelayBeforeDrop(RoutePlan route)
     {
         var stops = route.MutableSuffix.ToList();

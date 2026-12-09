@@ -15,11 +15,6 @@ public sealed record ProtocolVersionCompatibilityResult(
 
 public static class ProtocolVersionCompatibility
 {
-    /// <summary>
-    /// A sender is compatible when it has the receiver's major and a minor no newer than the receiver's.
-    /// A newer minor would need an explicit safe forward-minor profile, and protocol v1 declares none
-    /// (schemas/v1/compatibility-matrix.json), so it is unsupported.
-    /// </summary>
     public static ProtocolVersionCompatibilityResult Evaluate(
         ProtocolVersion senderVersion)
     {
